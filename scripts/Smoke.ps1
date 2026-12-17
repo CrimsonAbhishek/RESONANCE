@@ -1,4 +1,4 @@
-param([string]$Exe="artifacts\player\RESONANCE.exe")
+param([string]$Exe="artifacts\r10\portable\RESONANCE.exe")
 $ErrorActionPreference="Stop"
 Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @"
@@ -38,4 +38,3 @@ $proc.Refresh()
 if(!$proc.CloseMainWindow()){throw "Could not close test player"}
 if(!$proc.WaitForExit(4000)){throw "Exit timeout"}
 $proc.ExitCode
-

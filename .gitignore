@@ -3,4 +3,7 @@
 **/obj/
 artifacts/
 releases/
+*REVIEW*.zip
+REVIEW_PACKAGE/
 *.user
+*REVIEW*.zip.sha256

@@ -1,10 +1,14 @@
-# RESONANCE · Quick start
+# RESONANCE 0.10.0  /  Renaissance
 
-1. Extract the ZIP and launch RESONANCE.exe on x64 Windows 10 build 19041+ or Windows 11. No installer, administrator rights, account or separate .NET download is needed. The unsigned executable may trigger a Windows reputation warning. Verify its origin and SHA-256 before running. Keep Windows protections enabled.
-2. Start music in Spotify or another Windows media app. Use the lower left source menu to select it if Windows chooses a different player. Controls depend on what the source exposes. **The volume slider changes the selected Windows output for all apps.**
-3. Press E for the wider layout or F11 for full screen. Move the pointer to reveal hidden controls. Drag the top bar to move the player.
-4. Press G for lighting. If Windows has animations disabled, open Preferences → Accessibility and turn off Reduced motion to enable animated and audio-reactive effects inside RESONANCE. For screen edges open Preferences → Ambient lighting and turn on both Lighting and Desktop overlay. Try Hybrid. Use Displays for individual effects. Audio-reactive modes use system sound. See PRIVACY.md.
-5. Press L and choose Import LRC for a UTF-8 .lrc or .txt you have rights to use. Repeated [mm:ss.xx] tags and enhanced <mm:ss.xx> word tags are supported. Unscheduled text scrolls manually. Set the offset under Lyrics. Online lookup is optional and requires a project URL.
-6. Press A for ambient mode. Move the pointer, click outside the controls or press a key to leave. Idle activation defaults to off. This view offers no security or authentication. Lock Windows normally when leaving the PC.
+Extract the entire ZIP and open **RESONANCE.exe** on x64 Windows 10 build 19041+ or Windows 11. No installation, elevation or separate .NET download is needed. This preview is unsigned. Windows may display a reputation warning. Verify the file hash and origin and keep Windows protections enabled.
 
-Space plays or pauses. Left and Right skip tracks outside sliders. Comma opens preferences. Escape exits full screen or preferences. The ambient key can be changed to F8 or F9. Shortcuts apply inside RESONANCE. Close the player to remove the overlays and end audio analysis.
+1. Start music in Spotify or another Windows media app. If needed, open the source selector at the left of the deck. Metadata, picture size and commands depend on what the source exposes. The volume slider affects Windows output.
+2. Press **E** to expand. Choose **1** for Floating Album, **2** for Album Cinema, **3** for Lyric Theatre or **4** for Ambient Cinema. In Cinema, choose **Show original** for the whole cover or **Fill screen** to crop it. Move the pointer or press Tab to reveal controls. Press **F11** for full screen and **Esc** to leave it.
+3. Open **Preferences → Lyrics → Automatic lyrics** once to allow LRCLIB searches on track changes. This is off initially. No account, contact details or project URL are required from the listener. Import a UTF-8 .lrc or .txt to take priority. A positive offset advances lyrics. Karaoke highlights individual words only if the file supplies their timestamps.
+4. **Keep offline** stores a permitted result for one recording. **Save permitted matches offline** also saves future eligible matches after confirmation. Enable this only if you have permission. **Clear saved lyrics** removes local copies, including imports. It leaves the original files alone.
+5. Press **G** for player lighting. In **Ambient lighting** switch desktop and ambient effects independently, then tune brightness under **Displays**. Select a reactive mode to analyze Windows output. Other apps' sounds can affect the light. See **Accessibility** if movement is disabled.
+6. Press **A** to enter Ambient Cinema. Move the pointer, click outside controls or press any key to exit. General offers idle activation, shortcuts, saved presets and a reset. The clock is a player view and offers no screen security.
+
+**Space** plays or pauses. **←** and **→** change tracks, or adjust a focused slider. **L** toggles lyrics. **Comma** opens preferences. **Tab**, **Shift+Tab** and **Enter** navigate and activate controls. Close the window to exit and remove overlays.
+
+Local settings and lyric files stay under %LOCALAPPDATA%\Resonance. For data handling, limitations and licenses see PRIVACY.md, KNOWN_LIMITATIONS.md and THIRD_PARTY_NOTICES.md.

@@ -1,3 +1,5 @@
+using System.Windows.Media.Effects;
+using System.Windows.Media.Media3D;
 using System.Windows.Shapes;
 using Rectangle = System.Windows.Shapes.Rectangle;
 static class Palette
@@ -9,7 +11,7 @@ static class Palette
     }
     public static (Color, Color) From(BitmapSource art)
     {
-        var warm = Preferences.Parse("#F8AF78"); var jade = Preferences.Parse("#539B93");
+        var warm = Preferences.Parse("#D0AC90"); var jade = Preferences.Parse("#978B98");
         if (art == null) return (warm, jade);
         var small = new TransformedBitmap(art, new ScaleTransform(40d / art.PixelWidth, 40d / art.PixelHeight));
         var img = new FormatConvertedBitmap(small, PixelFormats.Bgra32, null, 0);
@@ -26,60 +28,120 @@ static class Palette
         return (Mix(a, Colors.White, .22), Mix(b, Colors.White, .12));
     }
 }
+
+sealed class PerimeterEffect : ShaderEffect
+{
+    static readonly PixelShader shader = new() { UriSource = new Uri("pack://application:,,,/Perimeter.ps") };
+    static readonly DependencyProperty RampProperty = RegisterPixelShaderSamplerProperty("Ramp", typeof(PerimeterEffect), 0, SamplingMode.Bilinear);
+    static readonly DependencyProperty SizeProperty = DependencyProperty.Register("Extent", typeof(Point), typeof(PerimeterEffect), new UIPropertyMetadata(new Point(1, 1), PixelShaderConstantCallback(0)));
+    static readonly DependencyProperty WidthProperty = DependencyProperty.Register("Radii", typeof(Point), typeof(PerimeterEffect), new UIPropertyMetadata(new Point(1, 9), PixelShaderConstantCallback(1)));
+    static readonly DependencyProperty GlowProperty = DependencyProperty.Register("Strength", typeof(Point), typeof(PerimeterEffect), new UIPropertyMetadata(new Point(28, 1), PixelShaderConstantCallback(2)));
+    static readonly DependencyProperty EdgeProperty = DependencyProperty.Register("Mask", typeof(Point4D), typeof(PerimeterEffect), new UIPropertyMetadata(new Point4D(1, 1, 1, 1), PixelShaderConstantCallback(3)));
+    static readonly DependencyProperty RegionProperty = DependencyProperty.Register("Region", typeof(Point4D), typeof(PerimeterEffect), new UIPropertyMetadata(new Point4D(1, 1, 0, 0), PixelShaderConstantCallback(4)));
+    public void Crop(double left, double top, double width, double height) => SetValue(RegionProperty, new Point4D(width, height, left, top));
+    public PerimeterEffect() { }
+    public PerimeterEffect(Brush ramp)
+    {
+        PixelShader = shader; SetValue(RampProperty, ramp);
+        foreach (var prop in new[] { RampProperty, SizeProperty, WidthProperty, GlowProperty, EdgeProperty, RegionProperty }) UpdateShaderValue(prop);
+    }
+    (double, double, double, double, double, double, int) previous;
+    public void Configure(Preferences p, Display d, double w, double h)
+    {
+        int mask = (p.Top ? 1 : 0) | (p.Right ? 2 : 0) | (p.Bottom ? 4 : 0) | (p.Left ? 8 : 0);
+        var key = (w, h, p.Core, p.Bloom, p.Spread, p.Glow * d.Brightness, mask);
+        if (key == previous) return; previous = key;
+        SetValue(SizeProperty, new Point(w, h));
+        SetValue(WidthProperty, new Point(p.Core, p.Bloom));
+        SetValue(GlowProperty, new Point(p.Spread, p.Glow * d.Brightness));
+        SetValue(EdgeProperty, new Point4D(p.Top ? 1 : 0, p.Right ? 1 : 0, p.Bottom ? 1 : 0, p.Left ? 1 : 0));
+    }
+}
+// Only a 1D premultiplied texture changes. No CPU-side full-frame buffer.
 class Edges : Grid
 {
-    readonly LinearGradientBrush[] bars = new LinearGradientBrush[4];
-    readonly Rectangle[] sides = new Rectangle[4];
+    const int N = 512;
+    readonly WriteableBitmap map = new(N, 1, 96, 96, PixelFormats.Pbgra32, null);
+    readonly int[] pixels = new int[N];
+    // Scissor out the unlit centre. All tiles use the same arc, texture and screen coordinates.
+    readonly PerimeterEffect[] effects = new PerimeterEffect[4];
+    (double, double, double) layout;
     public Edges()
     {
         IsHitTestVisible = false; ClipToBounds = true;
-        for (int i = 0; i < 4; i++)
+        var ramp = new ImageBrush(map) { Stretch = Stretch.Fill };
+        for (int i = 0; i < effects.Length; i++)
         {
-            bool vertical = i % 2 == 1;
-            var mask = new LinearGradientBrush { StartPoint = new(.5, .5), EndPoint = new(.5, .5) };
-            mask.StartPoint = i switch { 0 => new(.5, 0), 1 => new(1, .5), 2 => new(.5, 1), _ => new(0, .5) };
-            mask.EndPoint = new(1 - mask.StartPoint.X, 1 - mask.StartPoint.Y);
-            foreach (double x in new[] { 0, .05, .15, .3, .55, .8, 1 }) mask.GradientStops.Add(new(Color.FromArgb((byte)(255 * Math.Pow(1 - x, 3)), 255, 255, 255), x));
-            mask.Freeze();
-            var brush = bars[i] = new LinearGradientBrush { EndPoint = vertical ? new(0, 1) : new(1, 0) };
-            for (int j = 0; j <= 16; j++) brush.GradientStops.Add(new(Colors.Transparent, j / 16d));
-            var r = sides[i] = new Rectangle { Fill = brush, OpacityMask = mask };
-            if (vertical) r.HorizontalAlignment = i == 1 ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-            else r.VerticalAlignment = i == 0 ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-            Children.Add(r);
+            effects[i] = new(ramp);
+            Children.Add(new Border { Background = Brushes.Transparent, Effect = effects[i], HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top });
         }
     }
+    void ConfigureTiles(Preferences p, Display d, double w, double h)
+    {
+        double pad = Math.Min(Math.Floor(Math.Min(w, h) * .5), Math.Ceiling(3 + p.Core + Math.Max(p.Bloom * 5, p.Spread * 4)));
+        foreach (var fx in effects) fx.Configure(p, d, w, h);
+        if (layout == (w, h, pad)) return;
+        layout = (w, h, pad);
+        void Tile(int i, double x, double y, double width, double height)
+        {
+            var tile = (Border)Children[i]; tile.Width = width; tile.Height = height; tile.Margin = new(x, y, 0, 0);
+            effects[i].Crop(x / w, y / h, width / w, height / h);
+        }
+        Tile(0, 0, 0, w, pad); Tile(1, 0, h - pad, w, pad);
+        Tile(2, 0, pad, pad, h - 2 * pad); Tile(3, w - pad, pad, pad, h - 2 * pad);
+    }
+    static int Chroma(Color c) => Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B));
+    static Color Tune(Color c, double sat)
+    {
+        double avg = c.R * .299 + c.G * .587 + c.B * .114;
+        byte Channel(byte x) => (byte)Math.Clamp(avg + (x - avg) * sat, 0, 255);
+        return Color.FromRgb(Channel(c.R), Channel(c.G), Channel(c.B));
+    }
+    static double Unit(double t) => t - Math.Floor(t);
+    static double Wave(double t) => .5 + .5 * Math.Cos(Math.Tau * t);
     public void Paint(Preferences p, Display d, Color a, Color b, Analyzer meter, double time)
     {
+        if (ActualWidth <= 0 || ActualHeight <= 0) return;
+        ConfigureTiles(p, d, ActualWidth, ActualHeight);
         int mode = d.Mode < 0 ? p.Mode : d.Mode;
-        if (mode == 6) { a = Preferences.Parse(p.First); b = Preferences.Parse(p.Second); }
-        double t = p.Reduce || mode is 0 or 6 ? 0 : time * p.Speed;
-        double live = p.Reduce ? 0 : meter.Live;
-        for (int i = 0; i < 4; i++)
+        bool mono = Chroma(a) < 23 && Chroma(b) < 23;
+        if (mode == 7 || mono && p.MonoAccent) { a = Preferences.Parse(p.First); b = Preferences.Parse(p.Second); mono = false; }
+        if (mono) { a = Color.FromRgb(222, 222, 219); b = Color.FromRgb(152, 166, 180); }
+        a = Tune(a, p.Saturation); b = Tune(b, p.Saturation);
+        double t = p.Reduce ? 0 : time * p.Speed / 8;
+        double live = p.Reduce ? 0 : meter.Live * p.Sensitivity;
+        double bass = Math.Min(1, meter.Bass * live), mid = Math.Min(1, meter.Mid * live), hi = Math.Min(1, meter.High * live);
+        double beat = Math.Min(1, meter.Pulse * live);
+        bool different = false;
+        for (int i = 0; i < N; i++)
         {
-            var r = sides[i];
-            bool on = i switch { 0 => p.Top, 1 => p.Right, 2 => p.Bottom, _ => p.Left };
-            r.Visibility = on ? Visibility.Visible : Visibility.Collapsed; if (!on) continue;
-            if (i % 2 == 0) r.Height = p.Thickness; else r.Width = p.Thickness;
-            r.Opacity = d.Brightness * p.Glow;
-            for (int j = 0; j <= 16; j++)
+            double u = (double)i / (N - 1); if (p.Reverse) u = 1 - u;
+            double q = Unit(t - u), dist = Math.Min(q, 1 - q), length = p.Trail;
+            double mix = Wave(u - (mode is 2 or 7 ? 0 : t));
+            double level = 1;
+            switch (mode)
             {
-                double u = j / 16d, x = (i + (i >= 2 ? 1 - u : u)) * Math.PI / 2;
-                double phase = Math.Cos(x - t);
-                double amp = mode switch
-                {
-                    2 => .23 + .77 * meter.Pulse * live,
-                    3 => .14 + .86 * live * (j < 6 ? meter.Bass : j < 11 ? meter.Mid : meter.High),
-                    4 => .6 + .32 * Math.Sin(t),
-                    5 => .08 + .92 * Math.Pow((1 + phase) * .5, 9),
-                    7 => .32 + .68 * live * Math.Min(1, meter.Bass * .6 + meter.Mid * .3 + meter.Pulse * .6),
-                    _ => .85
-                };
-                if (p.Round) amp *= .57 + .43 * Math.Sin(Math.PI * u);
-                var c = Palette.Mix(a, b, .5 + .5 * phase); c.A = (byte)(amp * 255);
-                bars[i].GradientStops[j].Color = c;
+                case 0: mix = Wave(2 * u - t * .7 + .14 * Math.Sin(Math.Tau * (u + t * .6))); level = .56 + .44 * Wave(3 * u - t); break;
+                case 1: level = .065 + .935 * Math.Exp(-4 * dist * dist / (length * length)); break;
+                case 2: mix = Wave(3 * u + .14); level = .92; break;
+                case 3: level = .21 + .79 * beat; break;
+                case 4:
+                    double band = Unit(2 * u) * 3;
+                    double energy = band < 1 ? bass : band < 2 ? mid : hi;
+                    mix = band / 3; level = .12 + .88 * energy * (.24 + .76 * Wave(64 * u)); break;
+                case 5: level = .5 + .46 * Math.Cos(t * Math.Tau); break;
+                case 6: level = .035 + .965 * Math.Max(Math.Exp(-5 * q / length), Math.Exp(-400 * (1 - q))); mix = Unit(q / length); break;
+                case 7: mix = Wave(u); break;
+                case 8: level = .23 + .77 * Math.Min(1, .5 * bass + .36 * mid + .28 * hi + .6 * beat) * (.52 + .48 * Wave(2 * u - t)); break;
             }
+            if (p.Reduce && mode is 3 or 4 or 8) level = .65;
+            if (mono) level *= .70;
+            int alpha = (int)(255 * Math.Clamp(level, 0, 1));
+            int R = (int)((a.R + (b.R - a.R) * mix) * alpha / 255), G = (int)((a.G + (b.G - a.G) * mix) * alpha / 255), B = (int)((a.B + (b.B - a.B) * mix) * alpha / 255);
+            int pixel = alpha << 24 | R << 16 | G << 8 | B;
+            different |= pixels[i] != pixel; pixels[i] = pixel;
         }
+        if (different) map.WritePixels(new Int32Rect(0, 0, N, 1), pixels, N * 4, 0);
     }
 }
 class Halo : Window
@@ -107,6 +169,9 @@ static class Native
     [DllImport("user32")] public static extern int GetWindowLong(IntPtr h, int n);
     [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int height, int flags);
     [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32")] static extern bool IsZoomed(IntPtr h);
+    public static bool Covers(System.Drawing.Rectangle bounds, System.Drawing.Rectangle area, bool zoomed, bool framed) =>
+        !(zoomed && framed) && bounds.Left <= area.Left && bounds.Top <= area.Top && bounds.Right >= area.Right && bounds.Bottom >= area.Bottom;
     [DllImport("user32")] static extern IntPtr GetShellWindow();
     [DllImport("user32")] static extern IntPtr GetDesktopWindow();
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int capacity);
@@ -131,13 +196,14 @@ static class Native
         return EnumDisplayDevices(s.DeviceName, 0, ref d, 1) && !string.IsNullOrEmpty(d.id) ? d.id : s.DeviceName;
     }
     public static uint Idle() { Input i = new() { size = 8 }; return GetLastInputInfo(ref i) ? unchecked((uint)Environment.TickCount - i.tick) : 0; }
-    public static bool Full()
+    public static bool Full(Screen screen = null) => FullWindow(GetForegroundWindow(), screen);
+    internal static bool FullWindow(IntPtr h, Screen screen = null)
     {
-        var h = GetForegroundWindow(); if (h == IntPtr.Zero || h == GetShellWindow() || h == GetDesktopWindow() || !GetWindowRect(h, out var r)) return false;
+        if (h == IntPtr.Zero || h == GetShellWindow() || h == GetDesktopWindow() || !GetWindowRect(h, out var r)) return false;
         var type = new System.Text.StringBuilder(128); GetClassName(h, type, type.Capacity);
         if (type.ToString() is "WorkerW" or "Progman" or "Shell_TrayWnd") return false;
-        var b = Screen.FromHandle(h).Bounds;
-        return r.l <= b.Left && r.t <= b.Top && r.r >= b.Right && r.b >= b.Bottom;
+        var b = (screen ?? Screen.FromHandle(h)).Bounds;
+        return Covers(System.Drawing.Rectangle.FromLTRB(r.l, r.t, r.r, r.b), b, IsZoomed(h), (GetWindowLong(h, -16) & 0x00C40000) != 0);
     }
     public static void Place(Window w, Screen s)
     {

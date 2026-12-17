@@ -1,44 +1,67 @@
 using Microsoft.Win32;
 public partial class Player
 {
-    static string[] modes = ["Album palette", "Flowing gradient", "Beat pulse", "Frequency", "Breathing", "Light trail", "Custom gradient", "Hybrid"];
-    static string[] styles = ["Classic", "Karaoke", "Kinetic", "Floating", "Focus & blur", "Elastic", "Orbit", "Constellation", "Cascade", "Minimal fade"];
+    static string[] modes = ["Aurora", "Traveling light", "Album spectrum", "Beat pulse", "Audio spectrum", "Cinematic breathing", "Meteor trail", "Custom gradient", "Hybrid reactive"];
+    static string[] styles = ["Classic", "Karaoke", "Kinetic", "Floating", "Focus and depth", "Elastic", "Orbit", "Constellation", "Cascade", "Minimal fade"];
     StackPanel page;
     Edges preview;
+    VerseView lyricPreview;
     string section = "General";
+    internal static Verse[] Sample() => Lyrics.Parse("[00:00]Shadows turn to gold\n[00:02]<00:02>A <00:02.4>quiet <00:03>kind <00:03.3>of <00:03.6>light\n[00:04]Morning at the waterline");
+    static bool ConfirmWith(Window parent, string title, string body, string accept)
+    {
+        var dialog = new Window { Title = title, Owner = parent, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Resources = parent.Resources, Background = Ink("#1C1C21"), Foreground = Brushes.White, Width = 380, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        var panel = new StackPanel { Margin = new(26) };
+        panel.Children.Add(Label(title, 20, true));
+        panel.Children.Add(new TextBlock { Text = body, TextWrapping = TextWrapping.Wrap, Foreground = Muted, Margin = new(0, 14, 0, 22), LineHeight = 21, FontSize = 14 });
+        var ok = TextButton(accept, () => dialog.DialogResult = true); ok.Background = Brushes.AntiqueWhite; ok.Foreground = Panel;
+        var cancel = TextButton("Cancel", () => dialog.DialogResult = false); cancel.IsCancel = true;
+        var actions = Row(cancel, ok); actions.HorizontalAlignment = HorizontalAlignment.Right; panel.Children.Add(actions);
+        dialog.Content = new Border { Child = panel, BorderBrush = Hairline, BorderThickness = new(1) }; return dialog.ShowDialog() == true;
+    }
     void OpenSettings()
     {
         if (prefs != null) { prefs.Activate(); return; }
-        prefs = new Window { Owner = this, Title = "RESONANCE    /    Settings", Width = 720, Height = 586, MinWidth = 625, MinHeight = 440, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Ink("#151619"), Foreground = Brushes.White, FontFamily = FontFamily, Resources = Resources };
-        var nav = new StackPanel { Width = 178, Margin = new(12, 20, 12, 12) };
-        var logo = Label("  Preferences", 21, true); logo.Margin = new(0, 0, 0, 16); nav.Children.Add(logo);
-        page = new() { Margin = new(26, 24, 26, 28) };
+        prefs = new Window { Owner = this, Title = "RESONANCE    /    Preferences", Width = Math.Min(850, SystemParameters.WorkArea.Width), Height = Math.Min(676, SystemParameters.WorkArea.Height), MinWidth = 670, MinHeight = 445, WindowStyle = WindowStyle.None, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Ink("#15161A"), Foreground = Brushes.White, FontFamily = FontFamily, Resources = Resources };
+        System.Windows.Shell.WindowChrome.SetWindowChrome(prefs, new() { CaptionHeight = 0, CornerRadius = new(0), GlassFrameThickness = new(0), ResizeBorderThickness = new(5) });
+        var nav = new StackPanel { Width = 188, Margin = new(11, 0, 11, 12) };
+        page = new() { Margin = new(34, 12, 34, 40) };
         var scroller = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        var grid = new DockPanel { Background = Ink("#17181B") }; var rail = new Border { Background = Ink("#101113"), Child = nav };
-        DockPanel.SetDock(rail, Dock.Left); grid.Children.Add(rail); grid.Children.Add(scroller); prefs.Content = grid;
+        var grid = new DockPanel { Background = Ink("#15161A") };
+        var rail = new Border { Background = Ink("#101115"), Child = new ScrollViewer { Content = nav, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
+        var top = Pair(Label("   R E S O N A N C E     /     PREFERENCES", 11, true), Symbol("x", "Close preferences", () => prefs.Close()));
+        top.Height = 55; top.Margin = new(12, 2, 14, 6); top.Background = Brushes.Transparent;
+        top.MouseLeftButtonDown += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed) prefs.DragMove(); };
+        DockPanel.SetDock(top, Dock.Top); grid.Children.Add(top);
+        DockPanel.SetDock(rail, Dock.Left); grid.Children.Add(rail); grid.Children.Add(scroller);
+        prefs.Content = new Border { BorderThickness = new(1), BorderBrush = Hairline, Child = grid };
         void Select(string label)
         {
             section = label;
             foreach (var button in nav.Children.OfType<Button>())
             {
-                button.Background = (string)button.Content == section ? Panel : Brushes.Transparent;
-                button.Foreground = (string)button.Content == section ? accent : Brushes.White;
+                bool match = (string)button.Content == section;
+                button.Background = match ? Ink("#303035") : Brushes.Transparent;
+                button.Foreground = match ? accent : Ink("#C3C3C8");
+                button.FontWeight = match ? FontWeights.SemiBold : FontWeights.Normal;
             }
-            RenderSettings(); scroller.ScrollToTop();
+            RenderSettings(); scroller.ScrollToTop(); Sync();
         }
-        foreach (var name in new[] { "General", "Appearance", "Music sources", "Lyrics", "Ambient lighting", "Artwork", "Audio analysis", "Displays", "Performance", "Accessibility", "About" })
+        void Group(string name) { var l = Label(name, 10, true); l.Foreground = Ink("#96969D"); l.Margin = new(16, 16, 0, 8); nav.Children.Add(l); }
+        foreach (var name in new[] { "General", "Appearance", "Music sources", "Artwork", "Lyrics", "Ambient lighting", "Audio analysis", "Displays", "Performance", "Accessibility", "About" })
         {
-            var button = Btn(name, name, () => Select(name), false); button.FontSize = 14; nav.Children.Add(button);
+            if (name == "General") Group("EXPERIENCE"); if (name == "Ambient lighting") Group("LIGHT & SOUND"); if (name == "Performance") Group("SYSTEM");
+            var button = Btn(name, name, () => Select(name), false); button.FontSize = 14; button.Height = 40; button.HorizontalContentAlignment = HorizontalAlignment.Left; button.Padding = new(16, 0, 6, 0); nav.Children.Add(button);
         }
         Select(section);
-        prefs.Closed += (_, _) => { prefs = null; preview = null; Apply(); Wake(); };
-        prefs.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) prefs.Close(); };
+        prefs.Closed += (_, _) => { prefs = null; preview = null; lyricPreview = null; Apply(); Wake(); };
+        prefs.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && !(e.OriginalSource is ComboBox cb && cb.IsDropDownOpen)) prefs.Close(); };
         prefs.ShowDialog();
     }
     void RenderSettings()
     {
-        page.Children.Clear(); preview = null;
-        var heading = Label(section, 27, true); heading.Margin = new(0, 0, 0, 16); page.Children.Add(heading);
+        page.Children.Clear(); preview = null; lyricPreview = null;
+        var heading = Label(section, 32, true); heading.Margin = new(0, 0, 0, 16); page.Children.Add(heading);
         void Hint(string text)
         {
             var l = Label(text, 14); l.TextWrapping = TextWrapping.Wrap; l.Foreground = Muted; l.Margin = new(0, 9, 0, 12); l.LineHeight = 21; page.Children.Add(l);
@@ -47,11 +70,11 @@ public partial class Player
         {
             var button = Btn(label, label, click, false); button.Background = Panel; button.Margin = new(0, 5, 0, 5); page.Children.Add(button);
         }
-        void Change() { Save(); Layout(); verses.Reset(verses.Lines); Sync(); }
+        void Change() { Apply(); lyricPreview?.InvalidateScene(); }
         void Add(string label, FrameworkElement field, Action reset)
         {
             NameOf(field, label); var back = Btn("\uE777", "Reset " + label, () => { reset(); Change(); RenderSettings(); }); back.FontSize = 12;
-            var row = Pair(Label(label, 14), Row(field, back)); row.Margin = new(0, 5, 0, 5); page.Children.Add(row);
+            var row = Pair(Label(label, 14), Row(field, back)); row.Margin = new(0, 7, 0, 7); page.Children.Add(new Border { BorderBrush = new SolidColorBrush(Color.FromArgb(15, 255, 255, 255)), BorderThickness = new(0, 0, 0, 1), Child = row });
         }
         void Flag(string label, bool value, Action<bool> set, bool def = false)
         {
@@ -67,73 +90,115 @@ public partial class Player
         }
         void Pick(string label, string[] choices, int i, Action<int> set, int def = 0)
         {
-            var c = new ComboBox { ItemsSource = choices, SelectedIndex = Math.Max(0, i), Width = 184, Padding = new(7), FontSize = 13 };
+            var c = new ComboBox { ItemsSource = choices, SelectedIndex = Math.Max(0, i), Width = 196, Padding = new(7), FontSize = 13 };
             c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) { set(c.SelectedIndex); Change(); } }; Add(label, c, () => set(def));
         }
-        void Entry(string label, string val, string def, Action<string> set)
+        void Confirm(string prompt, Action run) { if (ConfirmWith(prefs, "Confirm change", prompt, "Continue")) run(); }
+        void Replace(Preferences value) { sound.Dispose(); value.Online = value.Online && p.Online; value.SavePermitted &= p.SavePermitted; p = value; Apply(); RenderSettings(); }
+        void Swatch(string label, string value, string initial, Action<string> set)
         {
-            var field = new TextBox { Text = val, Width = 183, MaxLength = 300, Padding = new(7) };
-            field.LostKeyboardFocus += (_, _) => { try { set(field.Text.Trim()); Change(); } catch { field.Text = val; } };
-            Add(label, field, () => set(def));
+            var color = new Border { Background = Ink(value), Height = 22, Width = 22, CornerRadius = new(11), Margin = new(0, 0, 10, 0) };
+            var field = new TextBox { Width = 93, Text = value, Padding = new(7), MaxLength = 7 };
+            field.LostKeyboardFocus += (_, _) => { try { color.Background = Ink(field.Text); set(field.Text); Change(); } catch { field.Text = value; } };
+            var palette = Symbol("dots", "Choose " + label, () => { });
+            palette.Click += (_, _) =>
+            {
+                var picks = new WrapPanel { Width = 204 };
+                foreach (var hex in new[] { "#F08267", "#D2AD82", "#F8DFA9", "#CEF3C8", "#79D8D0", "#6EB4DB", "#ABC0EF", "#CAB0E2", "#EE89AF", "#F1EEEE" })
+                {
+                    var chip = Btn("", hex, () => { field.Text = hex; color.Background = Ink(hex); set(hex); popup.IsOpen = false; Change(); }, false);
+                    chip.Background = Ink(hex); chip.Width = chip.Height = 36; chip.Margin = new(2); picks.Children.Add(chip);
+                }
+                Fly(palette, picks, System.Windows.Controls.Primitives.PlacementMode.Bottom);
+            };
+            Add(label, Row(color, field, palette), () => set(initial));
         }
-        void Confirm(string prompt, Action run) { if (MessageBox.Show(prefs, prompt, "RESONANCE", MessageBoxButton.OKCancel) == MessageBoxResult.OK) run(); }
-        void Replace(Preferences value) { sound.Dispose(); p = value; Apply(); RenderSettings(); }
+        void ViewArt()
+        {
+            var view = new Grid { Height = 156, ClipToBounds = true, Background = Panel, Margin = new(0, 2, 0, 10) };
+            var artPreview = new Image { Source = track?.Art, Stretch = p.Presentation == 1 && p.Fill ? Stretch.UniformToFill : Stretch.Uniform };
+            view.Children.Add(artPreview);
+            if (track?.Art == null) view.Children.Add(Label("   Waiting for artwork", 15));
+            page.Children.Add(view);
+        }
+        void Sub(string text) { var label = Label(text, 12, true); label.Foreground = accent; label.Margin = new(0, 22, 0, 6); page.Children.Add(label); }
         switch (section)
         {
             case "General":
                 Hint("Ambient mode shows a clock and your music after inactivity. Set minutes to zero for manual activation only.");
                 Range("Idle minutes", p.Idle, 0, 120, 0, x => p.Idle = (int)x, 1);
                 Pick("Ambient shortcut", ["A", "F8", "F9"], p.Shortcut, x => p.Shortcut = x);
-                Hint("Settings are stored on this PC. Exports include device IDs and the project URL.");
-                ActionRow("Export settings", () =>
+                Hint("Save your current setup as a preset, or load an earlier one. Presets include display and audio device identifiers.");
+                ActionRow("Save preset…", () =>
                 {
                     var dlg = new SaveFileDialog { Filter = "JSON|*.json", FileName = "Resonance.json" };
                     if (dlg.ShowDialog(prefs) == true) try { p.Save(dlg.FileName); } catch { Hint("Export failed."); }
                 });
-                ActionRow("Import settings", () =>
+                ActionRow("Load preset…", () =>
                 {
                     var dlg = new OpenFileDialog { Filter = "JSON|*.json" };
                     if (dlg.ShowDialog(prefs) == true) try { Replace(Preferences.Read(dlg.FileName)); } catch { Hint("Invalid settings. Your preferences are unchanged."); }
                 });
                 ActionRow("Restore defaults", () => Confirm("Reset all preferences?", () => Replace(new()))); break;
+
             case "Appearance":
+                ViewArt();
+                Pick("Presentation", ["Floating Album", "Album Cinema", "Lyric Theatre"], p.Lyrics ? 2 : p.Presentation, x => { Present(x); Dispatcher.InvokeAsync(RenderSettings); });
                 Range("Album tint", p.Tint, 0, 1, .65, x => p.Tint = x);
                 Range("Type scale", p.TextSize, .7, 1.5, 1, x => p.TextSize = x);
-                break;
+                Flag("Ambient track details", p.ShowTrack, x => p.ShowTrack = x, true);
+                Flag("Ambient lyrics", p.AmbientLyrics, x => p.AmbientLyrics = x); break;
+            case "Artwork":
+                ViewArt();
+                Flag("Full-bleed cinema", p.Fill, x => { p.Fill = x; Dispatcher.InvokeAsync(RenderSettings); }, true);
+                Flag("Slow movement", p.Motion, x => p.Motion = x, true);
+                Flag("Pointer parallax", p.Parallax, x => p.Parallax = x);
+                Hint(track?.Art is { } image ? $"Decoded artwork  ·  {image.PixelWidth} × {image.PixelHeight} pixels. Fill crops the image to the window. Original keeps every edge visible." : "Waiting for a cover from your player. The record motif marks missing artwork."); break;
             case "Music sources":
                 var names = new[] { "" }.Concat(media.Sources).ToArray();
                 Pick("Player", names.Select(x => x == "" ? "Automatic" : x).ToArray(), Array.IndexOf(names, p.Source), x => p.Source = names[x]);
                 Hint("Windows supplies playback controls. If your selected app closes, RESONANCE follows the active session. Volume changes the selected Windows output."); break;
+
             case "Lyrics":
-                if(p.Reduce) Hint("Reduced motion is on. Word highlights remain available in Karaoke.");
-                Flag("Show lyrics", p.Lyrics, x => p.Lyrics = x);
+                lyricPreview = new VerseView { Height = 164, Margin = new(0, 0, 0, 8), Background = Ink("#202126") }; lyricPreview.Reset(Sample()); page.Children.Add(lyricPreview);
                 Pick("Animation", styles, p.Style, x => p.Style = x);
-                Range("Offset in seconds", p.Offset, -30, 30, 0, x => p.Offset = x, .1);
-                Hint("Import a UTF-8 LRC or text file from the lyrics pane. Karaoke uses supplied word times. A positive offset advances the lyrics.");
-                Entry("Project URL", p.Contact, "", x => p.Contact = x);
-                Hint("Optional LRCLIB lookup sends the track, artist, album, duration and your HTTPS project link on request. Use a public project URL you control. Online results stay in memory.");
-                ActionRow("Clear imported lyrics", () => Confirm("Remove all local lyric copies?", () =>
+                Flag("Split with album", p.Split, x => p.Split = x);
+                Flag("Automatic lyrics", p.Online, x => p.Online = x);
+                Hint("When enabled, missing lyrics trigger a request to LRCLIB with title, artist, album and duration. Imported files take priority. Keep an offline copy only when permitted.");
+                Flag("Save permitted matches offline", p.SavePermitted, x =>
                 {
-                    try { if (Directory.Exists(Preferences.Cache)) foreach (var f in Directory.GetFiles(Preferences.Cache, "*.lrc")) File.Delete(f); SetLyrics([]); } catch { Hint("Could not clear all files."); }
+                    p.SavePermitted = x && ConfirmWith(prefs, "Keep future matches?", "Only enable this for music whose lyrics you have permission to store. Up to 100 local copies share this computer’s lyric cache. Provider restrictions still apply.", "Enable");
+                    Dispatcher.InvokeAsync(RenderSettings);
+                });
+                Range("Timing offset (s)", p.Offset, -30, 30, 0, x => p.Offset = x, .1);
+                Hint("Positive values advance the lyric. Karaoke only highlights words with supplied timestamps. The preview uses original test text.");
+                ActionRow("Clear saved lyrics", () => Confirm("Remove imported files and offline copies from RESONANCE?", () =>
+                {
+                    try { if (Directory.Exists(Preferences.Cache)) foreach (var f in Directory.GetFiles(Preferences.Cache, "*.lrc")) File.Delete(f); discovery.Clear(); Discover(); } catch { Hint("Could not clear every file."); }
                 })); break;
             case "Ambient lighting":
-                if(p.Reduce) Hint("Static preview · Turn off Reduced motion in Accessibility to animate.");
-                preview = new Edges { Height = 98, Background = Ink("#0B0C0E"), Margin = new(0, 0, 0, 12) };
-                page.Children.Add(preview);
-                Flag("Lighting", p.Light, x => p.Light = x);
-                Flag("Desktop overlay", p.Desktop, x => p.Desktop = x);
+                preview = new Edges { Height = 124, Background = Ink("#090A0D"), Margin = new(0, 2, 0, 14) }; page.Children.Add(preview);
+                if (p.Reduce) Hint("Reduced motion is on. Change it in Accessibility to animate the preview.");
+                Pick("Effect", modes, p.Mode, x => p.Mode = x);
+                Flag("Player edges", p.Light, x => p.Light = x); Flag("Desktop edges", p.Desktop, x => p.Desktop = x);
+                Flag("Ambient cinema", p.AmbientLight, x => p.AmbientLight = x, true);
                 Flag("Hide over full screen", p.Suppress, x => p.Suppress = x, true);
-                Pick("Effect", modes, p.Mode, x => p.Mode = x, 1);
-                Range("Glow", p.Glow, 0, 1, .65, x => p.Glow = x);
-                Range("Width", p.Thickness, 10, 300, 95, x => p.Thickness = x, 1);
-                Range("Speed", p.Speed, 0, 3, .65, x => p.Speed = x);
-                Flag("Soften corners", p.Round, x => p.Round = x, true);
-                Flag("Top", p.Top, x => p.Top = x, true); Flag("Bottom", p.Bottom, x => p.Bottom = x, true); Flag("Left", p.Left, x => p.Left = x, true); Flag("Right", p.Right, x => p.Right = x, true);
-                Entry("First colour", p.First, "#ED8559", x => { Preferences.Parse(x); p.First = x; });
-                Entry("Second colour", p.Second, "#52C4B9", x => { Preferences.Parse(x); p.Second = x; }); break;
-            case "Artwork":
-                Flag("Slow drift", p.Motion, x => p.Motion = x, true); Flag("Pointer parallax", p.Parallax, x => p.Parallax = x);
-                Hint("Artwork is supplied by your player and kept in memory. Rings indicate unavailable artwork."); break;
+                Range("Intensity", p.Glow, 0, 1, .85, x => p.Glow = x);
+                Sub("FALLOFF");
+                Range("Luminous core", p.Core, 0, 6, 1.6, x => p.Core = x, .1);
+                Range("Near bloom", p.Bloom, 0, 40, 10, x => p.Bloom = x, 1);
+                Range("Ambient spread", p.Spread, 0, 120, 30, x => p.Spread = x, 1);
+                Sub("MOVEMENT");
+                Range("Trail length", p.Trail, .02, .8, .19, x => p.Trail = x); Range("Speed", p.Speed, 0, 3, .9, x => p.Speed = x);
+                Flag("Counterclockwise", p.Reverse, x => p.Reverse = x);
+                Range("Beat sensitivity", p.Sensitivity, .1, 4, 1, x => p.Sensitivity = x, .1);
+                Sub("COLOUR");
+                Range("Saturation", p.Saturation, 0, 2, 1.08, x => p.Saturation = x);
+                Flag("Accent monochrome art", p.MonoAccent, x => p.MonoAccent = x);
+                Swatch("First colour", p.First, "#ED8559", x => p.First = x);
+                Swatch("Second colour", p.Second, "#52C4B9", x => p.Second = x);
+                Sub("EDGES");
+                Flag("Top", p.Top, x => p.Top = x, true); Flag("Bottom", p.Bottom, x => p.Bottom = x, true); Flag("Left", p.Left, x => p.Left = x, true); Flag("Right", p.Right, x => p.Right = x, true); break;
             case "Audio analysis":
                 var devices = Sound.Devices();
                 Pick("Output", devices.Values.ToArray(), Array.IndexOf(devices.Keys.ToArray(), p.Device), x => p.Device = devices.Keys.ElementAt(x));
@@ -143,7 +208,20 @@ public partial class Player
             case "Displays":
                 var screensList = Screen.AllScreens;
                 var ids = new[] { "" }.Concat(screensList.Select(Native.Key)).ToArray();
-                Pick("Ambient screen", new[] { "Player display" }.Concat(screensList.Select((s, i) => $"{i + 1} · {s.Bounds.Width} × {s.Bounds.Height}")).ToArray(), Array.IndexOf(ids, p.Monitor), x => p.Monitor = ids[x]);
+                Pick("Ambient screen", new[] { "Player display" }.Concat(screensList.Select((s, i) => $"{i + 1} · {s.Bounds.Width} × {s.Bounds.Height}")).ToArray(), Array.IndexOf(ids, p.Monitor), x => { p.Monitor = ids[x]; Dispatcher.InvokeAsync(RenderSettings); });
+                var plan = new Canvas { Height = 142, Background = Ink("#101115"), Margin = new(0, 12, 0, 6) };
+                plan.SizeChanged += (_, _) =>
+                {
+                    plan.Children.Clear(); var bounds = System.Windows.Forms.SystemInformation.VirtualScreen;
+                    double scale = Math.Min((plan.ActualWidth - 24) / bounds.Width, 120d / bounds.Height);
+                    int ix = 0;
+                    foreach (var screen in screensList)
+                    {
+                        var rect = screen.Bounds; var number = Label((++ix).ToString(), 17, true); number.HorizontalAlignment = HorizontalAlignment.Center;
+                        var tile = new Border { Width = Math.Max(1, rect.Width * scale - 4), Height = Math.Max(1, rect.Height * scale - 4), Background = Panel, BorderBrush = screen.DeviceName == Chosen().DeviceName ? accent : Muted, BorderThickness = new(1.5), CornerRadius = new(6), Child = number };
+                        Canvas.SetLeft(tile, (plan.ActualWidth - bounds.Width * scale) / 2 + (rect.X - bounds.X) * scale); Canvas.SetTop(tile, 11 + (rect.Y - bounds.Y) * scale); plan.Children.Add(tile);
+                    }
+                }; page.Children.Add(plan);
                 int index = 0;
                 foreach (var s in screensList)
                 {
@@ -155,12 +233,12 @@ public partial class Player
                 break;
             case "Performance":
                 Pick("Rendering", ["Performance", "Balanced", "Quality"], p.Quality, x => p.Quality = x, 1);
-                Hint("Performance caps scene updates near 30 Hz. Balanced targets 60 Hz. Quality follows the compositor up to 200 Hz. Desktop light updates are capped near 60 Hz."); break;
+                Hint("Performance caps scene updates near 30 Hz. Balanced targets 60 Hz. Quality follows the compositor up to 240 Hz. Desktop light updates are capped near 60 Hz."); break;
             case "Accessibility":
                 Flag("Reduced motion", p.Reduce, x => p.Reduce = x, !SystemParameters.ClientAreaAnimation);
                 Hint("Starts with your Windows preference. Turn off for animated lyrics, artwork motion and reactive lighting. This switch affects RESONANCE only.");
-                Hint("Space     Play or pause\n←  →        Previous or next\nE              Change layout\nF11          Full screen\nG              Lighting\nL               Lyrics\n,                Preferences\nEsc           Leave full screen or settings"); break;
-            default: Hint("RESONANCE    /    0.9.0\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB.\n\nLocal first. No telemetry or startup service."); break;
+                Hint("Space     Play or pause\n←  →        Previous or next\nE              Change layout\nF11          Full screen\n1 – 4         Presentation modes\nG              Player lighting\nL               Lyrics\n,                Preferences\nEsc           Leave full screen or settings"); break;
+            default: Hint("RESONANCE    /    0.10.0\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB.\n\nLocal first. No telemetry or startup service."); break;
         }
     }
 }

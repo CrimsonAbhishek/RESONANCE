@@ -1,11 +1,12 @@
-# 0.9.0 preview release
+# 0.10.0 release checklist
 
-- [x] Build self-contained win-x64 executable with locked application packages.
-- [x] Review runtime licenses, SDK redist list, notices and NuGet vulnerability results.
-- [x] Check private transport callbacks, real session metadata, tone loopback and isolated offline fixtures.
-- [x] Inspect app captures and revise title wrapping, volume spacing, empty state, preview, motion and color handling.
-- [x] Check overlay click-through and focus, ambient transitions and short resource soak.
-- [x] Package runtime, quick start, limitations, license, security, notices and SHA-256. Extract to a fresh path, verify binary and smoke-test with fresh bundle extraction.
-- [ ] Validate physical mixed-DPI displays, Windows 10 and lower-end graphics.
-- [ ] Finish independent screen-reader, hardware change, locked-session, long-run and live online lyric tests.
-- [ ] Owner visual acceptance. Public distribution and signing decisions remain with the owner.
+- [x] 0.9 source checkpoint, separate versioned output paths and original release digests.
+- [x] .NET locked restore and NuGet vulnerability query with transitive dependencies.
+- [x] Live Spotify session metadata, actual LRCLIB requests, local imports, controlled transport and deterministic rejection cases.
+- [x] Windows loopback, overlay hit testing, native and offscreen render inspection, frame intervals, GPU samples and isolated demonstration recordings.
+- [x] Include quick start, changelog, MIT license, third-party notices, limitations, privacy, reporting instructions and hash.
+- [x] Clean extraction hash verified, native bundle unpacked, release started, recorded and exited successfully.
+- [ ] Confirm 60 Hz tail latency, mixed physical monitors, real lock and suspend, overnight stability, accessibility and Windows 10 on other systems.
+- [ ] Obtain owner acceptance before external release. Switch the provider contact to the official public project URL after publication. Never publish this private review bundle.
+
+Run scripts/Package.ps1, verify the extracted executable using scripts/Smoke.ps1, compare SHA256SUMS.txt with the shipped file and verify the ZIP against its adjacent SHA-256. The build is unsigned. Do not change Windows protections.

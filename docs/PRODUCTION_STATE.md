@@ -1,13 +1,14 @@
-# Handoff · 2026-12-17
+# Handoff  /  18 December 2026
 
-M0 through M6 have runnable implementations. M7 review and M8 packaging produced 0.9.0 for owner assessment. Public release gates remain open. The Windows executable is releases/RESONANCE/RESONANCE.exe. The ZIP has a separate SHA-256 file. No remote or publication.
+0.10.0 is an owner-review release candidate. The preserved starting commit is b85d61f, tagged checkpoint-0.9.0-before-renaissance. Previous binaries remain at releases/RESONANCE and releases/RESONANCE-0.9.0-win-x64.zip. The revised executable is D:\AURA\releases\RESONANCE-0.10.0\RESONANCE.exe. See the matching win-x64 ZIP, SHA-256 sidecar and private RESONANCE_0.10.0_REVIEW.zip at the project root.
 
-Start with README and TEST_REPORT. Local SDK is .tools/dotnet.exe. Builds and captures under artifacts are deliberately ignored. Use scripts/Review.ps1 for a live desktop regression. Review forces motion on in an isolated profile. Windows client animations were off here. Reduced motion defaults to that Windows preference for new profiles, and is independently adjustable. Early smoke testing created local preferences before this default changed. Check the actual switch when comparing visuals.
+## Implemented
 
-The sandbox created .git as CodexSandboxOffline. The owner account may need a per-invocation git -c safe.directory=D:/AURA status in this known local checkout. No global Git trust setting changed. The separate source archive is usable in a new checkout.
+The new media and presentation code retains the platform foundation, replaces the previous expanded view and gradient strips, adds automatic opt-in lookup and updates all settings pages. Test builds explicitly separate private session checks, controlled fixtures and developer recordings. The local build property is in ignored .tools/Provider.props. No owner identifier is committed. Validate metadata delivery after replacing it with a real public project URL in a future authorized release.
 
-Next work in priority order:
-1. Gather owner criticism on compact, wide and ambient views. Check focus and typography at real 125%, 150% and 200% scaling.
-2. Exercise lock, resume, USB output removal, display changes and disconnect with mixed DPI and verify overlay placement. Repeat profiling with 4K and lower-end hardware.
-3. Confirm Spotify account-specific capabilities with user-directed testing, and use a real developer project URL for authorized network tests. No project URL has been published.
-4. Extend soak to hours. Profile frame spikes and transparent window redraw. Arrange accessibility, signing and public security contact review before promotion.
+## Resume here
+
+- Read TEST_REPORT.md and open the local review index. Compare the same mode pairs before changing layouts. Ask the owner for visual feedback on the running application only when needed.
+- Reproduce the tail intervals on a dedicated 60 Hz display and the existing high-refresh output with ETW present tracing. Isolate transparent composition, timer wakeups, texture uploads and cover motion. Evaluate a separate native composition surface if presentation traces warrant it.
+- Exercise negative-coordinate and mixed-DPI physical displays, real disconnect and reconnect, lock, sleep and resume with the owner available. Run an overnight memory and handle test. Test a screen reader, alternate Windows versions and representative source applications.
+- Keep review outputs private. No network publication or signing was done. Check permissions, code signing options and current dependencies before any public distribution.
