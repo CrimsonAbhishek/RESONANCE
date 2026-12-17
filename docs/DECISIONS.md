@@ -1,0 +1,7 @@
+# Engineering decisions · 2026-12-17
+
+An empty workspace and Windows 10.0.26200 host had .NET runtimes but no SDK. Verified the official 10.0.405 x64 ZIP SHA-512 against Microsoft release metadata and validated the host signature. Kept tools local and out of Git. The SDK's first-run initialization reported creation of an ASP.NET development certificate. No trust command was run. The game director and frontend landing-page skills explicitly exclude this desktop scope. Used native WPF testing and visual review.
+
+The pre-implementation probe in tests/Probe.cs published as a self-contained app. It found paused Spotify.exe, Brave, MSEdge and mpv sessions with artwork and titles. Spotify account tier cannot be inferred. The endpoint opened stereo float 48 kHz with no incoming frames during silence. WPF reported tier 2 and a transparent test window passed hit testing. One display was available at (0,0), 1920 × 1080. This supported choosing WPF plus Win32 placement and C# over a browser runtime. Tier 2 does not prove hardware acceleration of every transparent surface.
+
+Use WASAPI endpoint loopback for universal system-output analysis. Process-specific capture requires mapping session IDs to processes, especially ambiguous for browsers, and a separate activation implementation. Deferred it. LRCLIB requires a truthful URL or email. No public project is authorized, so require a supplied project URL for requests. No estimated timing or persistent web lyrics.

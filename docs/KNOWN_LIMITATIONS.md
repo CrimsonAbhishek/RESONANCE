@@ -1,0 +1,8 @@
+# Preview limitations · 0.9.0
+
+- Windows 10 build 19041+ x64 is the target. Tested on one Windows 11 desktop. No Windows 10 machine, physical mixed-DPI pair, display hot-plug, remote reconnect, multi-hour run, sleep or actual lock cycle was validated. Ambient mode does not secure a session.
+- Only sessions exposed to Windows can be controlled. The account tier, playback restrictions, advertisement behavior and timeline reliability are source-specific. Multiple tabs with one app ID share a selector entry. Some sources publish small thumbnails or delayed updates. Very long titles use ellipses and a tooltip.
+- Volume affects a Windows output device. Other sounds influence analysis. No per-app capture. Loopback expects typical float32 or PCM16 outputs. Driver changes may require selecting the device again.
+- Desktop overlays use the foreground window's bounds as a full-screen heuristic. Borderless and maximized windows may suppress lighting on all monitors. Per-display overrides apply to desktop lighting. Display IDs can change with ports or drivers.
+- Manual online lookup requires a legitimate public project URL. No live lyric request was made. Only imports persist. Untimed lyrics scroll manually. Only supplied enhanced timestamps produce word highlights. Extremely long lines and large type can clip. Motion effects are stylized and still need subjective review.
+- The executable is unsigned. The self-contained runtime can unpack native components into the Windows user temp directory. Configuration and imported lyric copies stay in LocalAppData. Public distribution should wait for broader compatibility and accessibility checks.

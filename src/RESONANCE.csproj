@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup>
+<OutputType>WinExe</OutputType>
+<TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+<UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms>
+<RuntimeIdentifier>win-x64</RuntimeIdentifier><SelfContained>true</SelfContained>
+<PublishSingleFile>true</PublishSingleFile><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+<ApplicationIcon>Resonance.ico</ApplicationIcon><Version>0.9.0</Version>
+</PropertyGroup>
+<ItemGroup><PackageReference Include="NAudio.Wasapi" Version="2.2.1"/></ItemGroup>
+<PropertyGroup><!-- WPF owns DPI awareness. WinForms is used only for Screen enumeration. --><NoWarn>$(NoWarn);WFO0003</NoWarn><ApplicationManifest>dpi.manifest</ApplicationManifest></PropertyGroup>
+<PropertyGroup Condition="'$(Review)'=='true'"><DefineConstants>$(DefineConstants);REVIEW</DefineConstants></PropertyGroup>
+<ItemGroup Condition="'$(Review)'=='true'"><Compile Include="../tests/Review.cs"/></ItemGroup>
+</Project>
