@@ -10,7 +10,7 @@ internal sealed partial class LyricScene
     {
         if (Index < 1 || still || quiet || Overflow || Silent || style == 1 || (style == 2 && timed) ||
             Math.Min(previousSpan, Span) < .46) return 0;
-        return Math.Min(style is 3 or 9 ? .39 : .24, Math.Min(previousSpan, Span) * .175);
+        return Math.Min(style is 3 or 9 ? .44 : style==0 ? .32 : .26, Math.Min(previousSpan, Span) * .18);
     }
 
     // Wipes use complementary regions on adjacent scene surfaces. Quieter modes
@@ -25,7 +25,7 @@ internal sealed partial class LyricScene
         }
         if (style is 0 or 2 or 8)
         {
-            double slide = Ease(outgoing ? progress * 1.72 : (progress - .24) / .76);
+            double slide = Ease(outgoing ? progress * 1.48 : (progress - .18) / .82);
             bool vertical = style == 8;
             double fraction = outgoing ? 1 - slide : slide;
             double start = (outgoing ^ (!vertical && reverse)) ? 1 - fraction : 0;

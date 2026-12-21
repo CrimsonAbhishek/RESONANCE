@@ -67,7 +67,7 @@ public partial class Player : Window
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
 #if REVIEW
  reviewing=true;
- Preferences.Root=Path.Combine(Environment.CurrentDirectory,"fixture");
+ Preferences.Root=Path.Combine(Environment.CurrentDirectory,"fixture-"+Guid.NewGuid());
 #endif
         var window = new Player();
         app.Run(window);
@@ -90,7 +90,7 @@ public partial class Player : Window
             Layout(); Schedule(true);
             SystemEvents.SessionSwitch += Session; SystemEvents.PowerModeChanged += Power;
             #if REVIEW
-            if (Environment.GetEnvironmentVariable("RESONANCE_RUN") != "native")
+            if (Environment.GetEnvironmentVariable("RESONANCE_RUN") is not ("stream" or "native" or "endurance" or "performance"))
 #endif
             await Refresh();
 #if REVIEW
@@ -112,7 +112,7 @@ public partial class Player : Window
         PreviewKeyDown += Keys;
         Closing += (_, _) =>
         {
-            closing = true; library.Stop(); ++epoch; Schedule(false); poll.Stop(); media.Dispose(); StopArt();
+            closing = true; library.Close(); ++epoch; Schedule(false); poll.Stop(); media.Dispose(); StopArt();
             SystemEvents.SessionSwitch -= Session; SystemEvents.PowerModeChanged -= Power;
             discovery.Stop(); DropHalos(); sound.Dispose(); Save();
         };
@@ -141,23 +141,29 @@ public partial class Player : Window
     }
     void Notice(string s) { message.Text = s; message.Visibility = Visibility.Visible; noticeEnd = Now + 3.5; }
     static void ShowEl(UIElement e, bool on) => e.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+    string offsetKey;
     void UpdateTrack()
     {
         var changed = track?.Key != media.Track?.Key || track?.Revision != media.Track?.Revision;
-        track = media.Track;
+        track = media.Track; offsetKey=track?.Key;
         title.Text = string.IsNullOrWhiteSpace(track?.Title) ? track == null ? "Ready to listen" : "Untitled" : track.Title;
         artist.Text = string.IsNullOrWhiteSpace(track?.Artist) ? track == null ? p.Library ? "Open Library to select a track" : "Start playback in a music app" : "Unknown artist" : track.Artist;
         album.Text = track?.Album ?? "";
         foreach (var t in new[] { title, artist, album }) t.ToolTip = t.Text;
         if (changed) { discovery.Stop(); StopArt(); }
-        manual = LoadOverride(track);
-        provenance = manual != null ? "Album override" : p.Library ? "Embedded" : "Windows session"; fromNetwork = false; SetArt(manual ?? track?.Art); Layout(); Discover();
+        manual = track?.Stream==null?LoadOverride(track):null;
+        provenance = manual != null ? "Album override" : p.Library ? track?.Origin??"Local" : "Windows session"; fromNetwork = track?.Stream!=null; SetArt(manual ?? track?.Art); Layout(); Discover();
     }
+    bool Tagged=>track!=null && track.HasTags && !string.IsNullOrWhiteSpace(track.Artist)&&!string.IsNullOrWhiteSpace(track.Title);
     void Discover(bool force = false)
     {
         if (closing || locked || suspended) return;
-        _ = discovery.Request(track, media.Duration, p.Online, Receive, force, media.Source);
-        if (manual == null) _ = artwork.Request(track, media.Duration, media.DecodeSize, p.OnlineArtwork, ArtResult, false, media.Source);
+        if(track?.Stream!=null){
+            if(force||result?.Status!="Audius · lyrics unavailable")Receive(new([],"Audius · lyrics unavailable"));
+            return;
+        }
+        _ = discovery.Request(track, media.Duration, p.Online&&Tagged, Receive, force, media.Source);
+        if (manual == null) _ = artwork.Request(track, media.Duration, media.DecodeSize, p.OnlineArtwork&&Tagged, ArtResult, false, media.Source);
     }
     void Receive(LookupResult r)
     {
@@ -171,7 +177,7 @@ public partial class Player : Window
         bool missing = r.Lines.Length == 0;
         empty.Text = r.Status; ShowEl(empty, missing);
         network.Content = p.Online ? "Try again" : "Enable online lyrics";
-        ShowEl(network, missing && track != null && !r.Status.StartsWith("Searching"));
+        ShowEl(network, missing && Tagged && !r.Status.StartsWith("Searching"));
         credit.Text = missing ? "" : r.Status;
         ShowEl(keep, r.Storable && r.Raw != null);
         Layout();

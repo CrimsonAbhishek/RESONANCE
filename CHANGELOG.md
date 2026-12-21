@@ -1,3 +1,11 @@
+# 0.12.0 · Polaris candidate
+
+- Added a searchable music workspace, album and artist browsing, favourites, playlists, recent history, saved folders and a persistent local queue.
+- Added opt-in Audius discovery with native playback for eligible recordings, track attribution and session-only stream entries.
+- Added stable queue identities, original-order restoration, native volume, optional resume and cancellable indexing.
+- Added structured artwork readers, folder covers, sidecar LRC, supported embedded lyrics and track timing overrides. Refined Canvas response and phrase transition timing.
+- Changed release scripts to use project version and removed private build identifiers. See [verification](docs/TEST_REPORT.md).
+
 # 0.11.1 · Cinema Clarity and Independent Playback
 
 Windows native local playback, searchable library, queue, automatic Cinema framing, album overrides and original-size archive requests. No new runtime dependencies.

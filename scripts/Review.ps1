@@ -1,9 +1,10 @@
-param([ValidateSet("tests","visual","gallery","performance","record","soak","transport","native")][string]$Mode="tests")
+param([ValidateSet("tests","visual","gallery","performance","record","soak","transport","native","stream","endurance")][string]$Mode="tests")
 $ErrorActionPreference="Stop"
 $dotnet=if(Test-Path .tools/dotnet.exe){".tools/dotnet.exe"}else{"dotnet"}
-$bin="artifacts/c11/runner-$Mode"
-$dir="$PWD\artifacts\c11\$Mode"
+$bin="artifacts/p12/runner-$Mode"
+$dir="$PWD\artifacts\p12\$Mode"
 New-Item -ItemType Directory -Force $dir | Out-Null
+if($Mode -in "tests","endurance","native","performance" -and !(Test-Path artifacts/p12/native/1.lrc)){python scripts/Fixtures.py; if($LASTEXITCODE){throw "Generate fixtures first"}}
 & $dotnet build src -c Release --no-restore -p:Review=true -o $bin
 if($LASTEXITCODE){throw "Review build failed"}
 if($Mode -in "record","transport"){
@@ -22,7 +23,7 @@ while(!$proc.HasExited){
             if($engines){$samples+=($engines | Measure-Object CookedValue -Maximum).Maximum}
         }catch{Start-Sleep -Seconds 1}
     }else{Start-Sleep -Milliseconds 300}
-    if(!$proc.HasExited -and (Get-Date)-$proc.StartTime -gt [TimeSpan]::FromMinutes(5)){throw "Review timed out"}
+    if(!$proc.HasExited -and (Get-Date)-$proc.StartTime -gt [TimeSpan]::FromMinutes(8)){throw "Review timed out"}
 }
 Get-Content "$dir/report.txt"
 if($Mode -eq "performance"){

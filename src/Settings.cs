@@ -11,7 +11,7 @@ public partial class Player
     VerseView lyricPreview;
     string section = "General";
     internal static Verse[] Sample() => Lyrics.Parse("[00:00]Shadows turn to gold\n[00:02]<00:02>A <00:02.4>quiet <00:03>kind <00:03.3>of <00:03.6>light\n[00:04]Morning at the waterline");
-    static bool ConfirmWith(Window parent, string title, string body, string accept)
+    internal static bool ConfirmWith(Window parent, string title, string body, string accept)
     {
         var dialog = new Window { Title = title, Owner = parent, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Resources = parent.Resources, Background = Ink("#1C1C21"), Foreground = Brushes.White, Width = 380, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         var panel = new StackPanel { Margin = new(26) };
@@ -192,14 +192,14 @@ public partial class Player
                     Dispatcher.InvokeAsync(RenderSettings);
                 });
                 ActionRow("Use the original Windows cover", () => { if (track != null) artwork.UseOriginal(track, ArtResult); });
-                if (p.OnlineArtwork) ActionRow("Check this cover again", () => { if (track != null && !Inactive) _ = artwork.Request(track, media.Duration, media.DecodeSize, true, ArtResult, true, media.Source); });
+                if (p.OnlineArtwork) ActionRow("Check this cover again", () => { if (Tagged && manual==null && !Inactive) _ = artwork.Request(track, media.Duration, media.DecodeSize, true, ArtResult, true, media.Source); });
                 ActionRow("Clear artwork memory", () => { artwork.Clear(); if (track != null) artwork.UseOriginal(track, ArtResult); }); break;
             case "Music sources":
                 ActionRow("RESONANCE Library", OpenLibrary);
                 ActionRow("External media sessions", SelectSource);
                 var names = new[] { "" }.Concat(media.Sources).ToArray();
                 Pick("Player", names.Select(x => x == "" ? "Automatic" : media.FriendlySource(x, true)).ToArray(), Array.IndexOf(names, p.Source), x => { p.Source = names[x]; SelectSource(); });
-                Hint("Windows supplies playback controls. If your selected app closes, RESONANCE follows the active session. Volume changes the selected Windows output."); break;
+                Hint("Press B to browse without switching. Playing a library track selects native playback. External mode controls Windows output volume."); break;
 
             case "Lyrics":
                 lyricPreview = new VerseView { Height = 164, Margin = new(0, 0, 0, 8), Background = Ink("#202126") }; lyricPreview.Reset(Sample()); page.Children.Add(lyricPreview);
@@ -213,7 +213,12 @@ public partial class Player
                     p.SavePermitted = x && ConfirmWith(prefs, "Keep future matches?", "Only enable this for music whose lyrics you have permission to store. Up to 100 provider copies are kept independently of your imports. Provider restrictions still apply.", "Enable");
                     Dispatcher.InvokeAsync(RenderSettings);
                 });
-                Range("Timing offset (s)", p.Offset, -30, 30, 0, x => p.Offset = x, .1);
+                Range("Default offset (s)", p.Offset, -30, 30, 0, x => p.Offset = x, .1);
+                if(track!=null && track.Stream==null){
+                    var key=track.Key;
+                    Range("This track (s)",library.Data.Offsets.GetValueOrDefault(key,p.Offset),-30,30,p.Offset,x=>{library.Data.Offsets[key]=x;library.Edit(false);},.1);
+                    ActionRow("Use default timing",()=>{library.Data.Offsets.Remove(key);library.Edit(false);RenderSettings();});
+                }
                 Hint("Positive values advance the lyric. Karaoke only highlights words with supplied timestamps. The preview uses original test text.");
                 ActionRow("Clear provider copies", () => Confirm("Remove saved provider copies and turn off automatic saving? Imported files will be kept.", () =>
                 {
@@ -282,7 +287,7 @@ public partial class Player
                 Flag("Reduced motion", p.Reduce, x => p.Reduce = x, !SystemParameters.ClientAreaAnimation);
                 Hint("Starts with your Windows preference. Turn off for animated lyrics, artwork motion and reactive lighting. This switch affects RESONANCE only.");
                 Hint("Space     Play or pause\n←  →        Previous or next\nE              Change layout\nF11          Full screen\n1 – 4         Presentation modes\nG              Player lighting\nL               Lyrics\n,                Preferences\nEsc           Leave full screen or settings"); break;
-            default: Hint("RESONANCE    /    0.11.1   ·   Symphony\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
+            default: Hint("RESONANCE    /    0.12.0   ·   Polaris\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
         }
     }
 }

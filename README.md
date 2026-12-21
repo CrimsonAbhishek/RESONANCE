@@ -1,37 +1,30 @@
-# RESONANCE · Symphony 0.11.1
+# RESONANCE · Polaris 0.12.0
 
-**Music, made visible.** A local Windows music companion with an album-derived moving canvas, timed typography, ambient clock and optional desktop lighting.
+**Music, made visible.** A free, open-source Windows music player. Play your files, discover eligible Audius recordings or follow Windows media sessions. The player combines Living Canvas, Lyric Theatre, Cinema and optional screen-edge lighting.
 
-[Download the portable Windows x64 ZIP](https://github.com/CrimsonAbhishek/RESONANCE/releases/latest/download/RESONANCE-0.11.1-win-x64.zip) and see [verification results](docs/CLARITY_TESTS.md).
+[Published builds](https://github.com/CrimsonAbhishek/RESONANCE/releases/latest) · [Quick start](QUICK_START.md) · [Verification](docs/TEST_REPORT.md) · [Privacy](PRIVACY.md) · [Limitations](docs/KNOWN_LIMITATIONS.md)
 
-Extract the win-x64 ZIP and run RESONANCE.exe. Choose RESONANCE Library in the source menu to import local files or follow an external session. Press **E** for the signature player, **3** for Lyric Theatre or **4** for Ambient Cinema. Press the comma key to open preferences. See [Quick start](QUICK_START.md), [privacy](PRIVACY.md) and [known limits](docs/KNOWN_LIMITATIONS.md).
+Polaris is a review candidate. The published build may be older. Extract the Windows x64 ZIP to a new folder. Run RESONANCE.exe, then press **B** to browse. Double-click a song to play. External audio apps remain under your control. Press **2** for Cinema, **3** for lyrics, **4** for ambient and **F11** for fullscreen.
 
-Targets Windows 10 2004 (build 19041) or later and Windows 11, x64. Portable, self-contained and unsigned. No installer, elevated privileges, account, startup task, remote update or telemetry. Local playback uses Windows codecs. External controls depend on the selected session.
+![Library with original test covers](docs/polaris/Home.png)
 
-![Living Cinema with original test artwork](docs/screens/Living.png)
+[Albums](docs/polaris/Albums.png) · [Artists](docs/polaris/Artists.png) · [Queue](docs/polaris/Queue.png) · [Playlists](docs/polaris/Playlists.png) · [Living Canvas](docs/polaris/Living.png) · [Cinema](docs/polaris/Fill.png) · [Lyric Theatre](docs/polaris/Words.png)
 
-[Library](docs/screens/Library.png) · [Cinema Fill](docs/screens/Fill.png) · [Lyric Theatre](docs/screens/Words.png)
+## Build on Windows
 
-## Build locally
-
-Use a supported .NET 10 SDK on Windows x64, Git and PowerShell 7. Run commands from the source root. The reference build used 10.0.405. Checked-in pixel shaders are compiled from the adjacent HLSL with Windows D3DCompiler. Run the shader step after changing HLSL.
+Windows 10 build 19041 or newer, x64. Use the .NET 10 SDK and PowerShell 7. The tested SDK is 10.0.405. The locked runtime pack must match. Run from the repository root.
 
 ```powershell
 dotnet restore src --locked-mode
-./scripts/CompileShader.ps1
 dotnet build src -c Release --no-restore
-./scripts/Review.ps1 tests
 ./scripts/Package.ps1
+./scripts/Smoke.ps1
 ```
 
-Package publishes a self-contained single executable with separate documentation and licence notices, computes checksums and extracts the archive for inspection. The output is releases/RESONANCE-0.11.1. To test in an isolated local profile, launch with `--portable` from a writable directory.
+Pixel shaders are checked in. Run scripts/CompileShader.ps1 after changing HLSL. scripts/Source.ps1 archives committed HEAD. Builds identify this project by its public URL. Forks must use their own accurate identifiers and review provider conditions. Consent is still required.
 
-## Optional service identification
+## Verify
 
-Source builds are local-only until the maintainer supplies their own real developer identification. Set the MSBuild properties `LyricsClientContact` and `ArtworkClientContact` for the services being enabled. For example, define each in a PropertyGroup in a local Project file at .tools/Provider.props and .tools/Artwork.props respectively. Both files are ignored. Use an authorized developer email or a public project URL accepted by the service. Identification is visible inside the compiled binary. Never use credentials. Before public distribution replace private build contacts with the official project URL wherever accepted and review service terms again. Each service still requires user consent at runtime.
+Use an interactive Windows desktop. Put FFmpeg on PATH and install Python with Pillow for the optional fixture generator. Generate only synthetic test files in artifacts/p12/native using `python scripts/Fixtures.py`. Run `./scripts/Review.ps1 tests`, then `native`. The native run plays tones, opens windows and tests fullscreen. The separate `endurance` and `performance` modes exercise playback and rendering. The explicit `stream` test uses Audius and its content network, plays an eligible track and captures a private UI image. Review its [API terms](https://audius.co/documents/ApiTerms.pdf) and [privacy policy](https://audius.co/documents/PrivacyPolicy.pdf) first. Legacy gallery scripts may require unavailable private inputs. Do not commit profiles or provider media.
 
-## Validation
-
-Use the tests, visual, gallery, transport, record, performance or soak argument to scripts/Review.ps1 in an interactive Windows session. Review code compiles only with Review=true. Tests use separate settings under artifacts/c11. Windows tests create a temporary private media publisher and test windows. Visual runs briefly use the default output, overlays, full screen and the network. Keep the desktop clear and private. The local gallery and shipping studies require earlier private artwork inputs which are intentionally excluded. Without them core regression tests still work and visual fixtures have missing art. Recording requires a local Python installation with Pillow and FFmpeg with libx264. These developer tools are excluded from distribution.
-
-See the [architecture](docs/ARCHITECTURE.md), [design system](docs/DESIGN_SYSTEM.md), [test report](docs/TEST_REPORT.md) and [release checklist](docs/RELEASE_CHECKLIST.md). Original code and assets use the [MIT licence](LICENSE). Third-party components and media retain their own terms.
+See [architecture](docs/ARCHITECTURE.md), [security](SECURITY.md), [MIT licence](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).

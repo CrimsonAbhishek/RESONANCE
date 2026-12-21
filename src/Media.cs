@@ -12,6 +12,11 @@ record Track(string Title, string Artist, string Album, BitmapSource Art)
 {
     // A repeated track can restart the presentation while retaining its imported lyrics.
     public long Revision { get; init; }
+    public Listing Stream {get;init;}
+    public string LocalPath {get;init;}
+    public bool HasTags {get;init;}=true;
+    public string Origin {get;init;}
+    public string EmbeddedLyrics {get;init;}
     public string Key => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
         Encoding.UTF8.GetBytes(Title + "\0" + Artist + "\0" + Album)));
 }

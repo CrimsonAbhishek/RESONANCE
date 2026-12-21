@@ -1,4 +1,6 @@
-param([string]$Exe="artifacts\c11\portable\RESONANCE.exe")
+param([string]$Exe)
+$version=([xml](Get-Content -Raw src/RESONANCE.csproj)).Project.PropertyGroup.Version | Where-Object {$_} | Select-Object -First 1
+if(!$Exe){$Exe=Get-Content "artifacts/$version/clean.txt"}
 $ErrorActionPreference="Stop"
 Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @"
@@ -30,7 +32,7 @@ $graphics=[Drawing.Graphics]::FromImage($bitmap)
 $dc=$graphics.GetHdc()
 [Smoke]::PrintWindow($handle,$dc,2)
 $graphics.ReleaseHdc($dc)
-$bitmap.Save("$PWD\artifacts\c11\Clean.png")
+$bitmap.Save("$PWD\artifacts\$version\Clean.png")
 $graphics.Dispose()
 $bitmap.Dispose()
 $cpu=$proc.CPU

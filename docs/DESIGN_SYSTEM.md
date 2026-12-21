@@ -1,4 +1,4 @@
-# Symphony · Visual and motion system
+# Polaris · Visual and motion system
 
 The sharp sleeve, title and transport form a single reading path. Keep the background moving slowly enough for the type to remain the strongest stationary element. Editorial uses a shift from heavy sans to book italic. Dimensional uses an advancing foreground with translucent echoes. Minimal Cinema gives one line the full frame.
 
@@ -38,3 +38,7 @@ The planner considers punctuation, measured widths, supplied cue runs and phrase
 | Dimensional | Two perspective planes, skew, shadow and low-opacity trailing impressions. Decorative copies stay out of the reading order. |
 
 Headings and role names remain quiet in preference pages. Use the living preview for colour and flow, original non-song text for animation tests and a monitor diagram for display selection. The seven studio looks affect multiple creative controls without changing privacy or accessibility decisions.
+
+## Library
+
+The workspace uses the same Segoe family and dark controls as the player. A 202 DIP rail contracts to 173 on narrow windows. The main grid uses two to seven columns, 62 DIP track rows, warm gold selection and a 96 DIP deck. Artwork stays aspect-correct. Missing covers use type or a music glyph. Keyboard Enter plays a selected row. The dark search field retains a visible focus outline. The window opens independently from the active playback source.

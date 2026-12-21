@@ -115,8 +115,8 @@ public partial class Player
     void ArtResult(ArtworkResult value)
     {
         if (Inactive) return;
-        if (manual != null) return;
-        provenance = p.Library && !value.Remote ? "Embedded · " + value.Status.Replace("Windows artwork", "local") : value.Status; fromNetwork = value.Remote; SetArt(value.Art ?? track?.Art);
+        if (manual != null || track?.Stream!=null) return;
+        provenance = p.Library && !value.Remote ? (track?.Origin??"Local")+" · " + value.Status.Replace("Windows artwork", "local") : value.Status; fromNetwork = value.Remote; SetArt(value.Art ?? track?.Art);
         if (artStatus != null) artStatus.Text = ArtInfo();
     }
     string ArtInfo() => fromNetwork ? provenance : activeArt == null ? "Waiting for a cover. The record motif marks missing artwork." : $"{provenance}  ·  {activeArt.PixelWidth} × {activeArt.PixelHeight} pixels";
@@ -196,7 +196,8 @@ public partial class Player
         bool sufficient = activeArt != null && activeArt.PixelWidth >= w * dpi.DpiScaleX * .85 && activeArt.PixelHeight >= h * dpi.DpiScaleY * .85;
         bool fill = p.Fill && (p.Cinema == 2 || p.Cinema == 0 && sufficient) && !fromNetwork;
         if (film) field = p.Fill && p.Cinema != 1 ? 0 : 3;
-        bool backdropArt = activeArt != null && (film && fill || ambient && !p.AmbientCanvas || !ambient && lyric && field == 2);
+        if(track?.Stream!=null)field=3;
+        bool backdropArt = !fromNetwork && activeArt != null && (film && fill || ambient && !p.AmbientCanvas || !ambient && lyric && field == 2);
         bool framed = !ambient && !lyric && !backdropArt;
         bool animate = (field == 0 || field == 1) && !backdropArt && (!film || p.Fill);
         var ratio = activeArt is { } img ? (double)img.PixelWidth / img.PixelHeight : 1;
@@ -265,7 +266,7 @@ public partial class Player
             choices[i].Foreground = i == selected ? Brushes.White : Ink("#CECBCD");
         }
         lighting.Foreground = p.Light ? accent : Brushes.White; lyrics.Foreground = lyric ? accent : Brushes.White;
-        ShowEl(fit, film);
+        ShowEl(fit, film && track?.Stream==null);ShowEl(lyricButtons,track?.Stream==null);
         fit.Content = fill ? "Cinema Fill" : animate ? "Living Cinema" : "Original";
         ShowEl(marker, lyric && !ambient && w >= 1050);
         Box(marker, 24, 22, Math.Min(260, w * .225), 36);

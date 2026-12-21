@@ -28,11 +28,17 @@ public partial class Player {
  File.WriteAllText("report.txt","");poll.Stop();p=new(){Reduce=false,Quality=1};Apply();
  var mode=Environment.GetEnvironmentVariable("RESONANCE_RUN")??"visual";
  Log($"WPF tier {RenderCapability.Tier>>16}, monitors {Screen.AllScreens.Length}");
+ if(mode=="performance"){
+ var art=Tags.Read(Path.GetFullPath("../native/1.mp3"),default).Image;
+ media.Track=new Track("Tidal Study","Meridian Lab","Low Water",art);media.Duration=180;UpdateTrack();await Task.Delay(700);await Profile();return;
+ }
+ if(mode=="endurance"){await Endurance();return;}
+ if(mode=="stream"){await StreamCheck();return;}
  if(mode=="native"){await NativeCheck();return;}
  await media.Poll("Spotify.exe");Log($"Windows sessions {media.Sources.Length}, Spotify={media.Source.Contains("Spotify")}, native decode={media.Track?.Art?.PixelWidth}x{media.Track?.Art?.PixelHeight}");
  if(mode=="publisher"){await PublishStudy();return;}
  if(mode=="transport"){await DemoTransport();return;}
- if(mode=="tests"){await Regression();await SymphonyChecks();Log("PASS tests complete");return;}
+ if(mode=="tests"){await Regression();await SymphonyChecks();await PolarisChecks();Log("PASS tests complete");return;}
  if(mode=="visual"&&media.Source.Contains("Spotify")&&media.Track?.Art!=null&&(media.Track.Artist=="Tame Impala"||media.Track.Title=="Notion")){
  p.Source=media.Source;await Refresh();await Task.Delay(850);Shot(root,"Session");p.Online=true;Discover(true);for(int i=0;i<150&&result.Status.StartsWith("Searching");i++)await Task.Delay(120);Log($"Spotify active · {result.Status} · lines={result.Lines.Length} · timed={result.Lines.Count(x=>!double.IsNaN(x.At))}");p.Online=false;discovery.Clear();
  }
@@ -51,7 +57,7 @@ public partial class Player {
  Set(slow,432.56,86);await Task.Delay(1320);
  if(mode=="gallery"){await Gallery(slow,loser);return;}
  if(mode=="soak"){await Soak(slow,loser);return;}
- if(mode=="performance"){await Profile();return;}
+
  if(mode=="record"){await Videos(slow,loser);return;}
  Shot(root,"01-Compact");Switch();await Task.Delay(720);Shot(root,"02-Floating");await Task.Delay(380);Shot(root,"02-Flow");
  Present(1);await Task.Delay(810);Shot(root,"03-Cinema");

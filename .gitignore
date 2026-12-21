@@ -9,3 +9,12 @@ REVIEW_PACKAGE/
 *REVIEW*.zip.sha256
 
 RESONANCE-*-source.zip*
+**/UserData/
+*.lrc
+*.mp3
+*.flac
+*.m4a
+*.aac
+*.wav
+*.m3u
+*.m3u8

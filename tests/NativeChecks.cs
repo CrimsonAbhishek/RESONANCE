@@ -7,14 +7,32 @@ public partial class Player
             Log($"t={library.Position:F2} dur={media.Duration:F2} {track?.Title} {activeArt?.PixelWidth} {message.Text}");
             Check(label,ok());
         }
+        Check("native test has no Windows session",media.Source=="");
+        var files=Enumerable.Range(1,12).Select(n=>Path.GetFullPath(n+(n==3?".flac":n==4?".m4a":".mp3"))).ToList();
+        await library.Import(files);
+        foreach(int i in new[]{0,2,3}){
+            var tags=Tags.Read(files[i],default);
+            Check("embedded "+Path.GetExtension(files[i])+" "+tags.Origin,tags.Image?.PixelWidth==(i==0?300:800));
+        }
+        OpenLibrary();await Task.Delay(420);Check("browsing preserves external source",!p.Library);
         SwitchProvider(true);
         library.Volume=.18;
         await library.Import(new[]{"1.mp3","2.mp3"}.Select(Path.GetFullPath));
         Check("persistent index",new Library(()=>{},_=>{}).Items.Count>=2);
-        OpenLibrary();await Task.Delay(450);Shot((FrameworkElement)browser.Content,"Library");browser.Close();
-        library.Start(library.Items[0],library.Items);
+        Check("duplicate import",library.Items.Count==12);
+        library.Data.Lists["After hours"]=library.Items.Take(7).Select(s=>s.Id).ToList();
+        library.Data.Lists["Slow mornings"]=library.Items.Skip(2).Take(4).Select(s=>s.Id).ToList();
+        library.Data.Lists["Night drive"]=library.Items.Skip(5).Select(s=>s.Id).ToList();
+        foreach(var item in library.Items.Take(3))library.Data.Stars.Add(item.Id);
+        var sw=System.Diagnostics.Stopwatch.StartNew();library.Start(library.Items[0],library.Items);
         await Until(()=>library.Position>.45 && media.Playing,"native play");
-        Override(track,null);
+        Log("clock >450ms observed after "+sw.ElapsedMilliseconds+"ms");
+        await Until(()=>result?.Status.Contains("beside file")==true,"automatic LRC sidecar");
+        foreach(var name in new[]{"Home","Albums","Artists","Songs","Queue","Playlists"}){
+            browser.Go(name);await Task.Delay(640);Shot((FrameworkElement)browser.Content,name);
+        }
+        browser.Width=770;browser.Height=565;browser.Go("Songs");await Task.Delay(400);Shot((FrameworkElement)browser.Content,"Narrow");
+        browser.Close();Override(track,null);
         p.Light=true;p.Mode=4;Present(1);ToggleFull();Activate();await Task.Delay(1300);
         Log($"Full {root.ActualWidth} x {root.ActualHeight} loopback {sound.Meter.Rms:F5}");
         Shot(root,"Living");Check("small fallback",activeArt?.PixelWidth==300&&living.IsVisible&&!cinema.IsVisible);
@@ -38,6 +56,14 @@ public partial class Player
             Log((library.Position>=.25?"PASS clock ":"No progression ")+Path.GetExtension(path));
             library.Stop();
         }
+        var latency=System.Diagnostics.Stopwatch.StartNew();
+        library.Start(library.Items[1],library.Items.Take(12));library.PlayAt(0);library.PlayAt(2);library.PlayAt(1);library.PlayAt(0);
+        await Until(()=>library.Playing&&track?.Art?.PixelWidth==300&&track.Title==library.Items[0].Title,"rapid switching rejects stale events");
+        Log("5 switches through final playing with artwork "+latency.ElapsedMilliseconds+" ms");
+        library.Data.Restore=true;
+        library.Command("seek",8);await Task.Delay(450);library.Stop();library.Edit();await library.Flush();
+        library=new Library(()=>{},Notice);
+        library.Command("play",0);await Until(()=>library.Playing&&library.Position>7,"opt-in bookmark restored");
         Log("PASS native complete");
     }
 }

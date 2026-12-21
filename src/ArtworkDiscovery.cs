@@ -10,7 +10,7 @@ interface IArtworkProvider
 }
 
 // MusicBrainz provides release identities. The public Cover Art Archive supplies
-// one front thumbnail. Never pass the developer contact through an image redirect.
+// one verified front image. Never pass the developer contact through an image redirect.
 sealed class ArchiveArtwork : IArtworkProvider
 {
     const int Limit = 6 * 1024 * 1024;
@@ -92,6 +92,8 @@ sealed class ArchiveArtwork : IArtworkProvider
         // An album and single of the same name are distinct releases. No guessing.
         if (candidates.Count == 0 || candidates.Any(c => c.Group != candidates[0].Group)) return null;
         if (track.Art == null && candidates.Select(c => c.Id).Distinct().Count() != 1) return null;
+        var best=candidates.Max(c=>c.Score);
+        if(candidates.Where(c=>best-c.Score<.01).Select(c=>c.Id).Distinct().Count()!=1)return null;
         return candidates.OrderByDescending(c => c.Score).ThenBy(c => c.Id).First().Id.ToString("D");
     }
 
@@ -192,7 +194,7 @@ sealed class ArchiveArtwork : IArtworkProvider
         string release = Release(doc.RootElement, t, seconds);
         if (release == null) return Local("No unique release · keeping original");
         bool cacheable = ProviderRules.MayCache(reply);
-        var uri = new Uri($"https://coverartarchive.org/release/{release}/front{(pixels > 1200 ? "" : "-1200")}");
+        var uri = new Uri($"https://coverartarchive.org/release/{release}/front");
         for (int hop = 0; hop <= 4; hop++)
         {
             token.ThrowIfCancellationRequested();
@@ -210,7 +212,7 @@ sealed class ArchiveArtwork : IArtworkProvider
             string mime = response.Content.Headers.ContentType?.MediaType;
             var verified = await Task.Run(() =>
             {
-                var art = Decode(data, mime, pixels);
+                var art = Decode(data, mime, int.MaxValue);
                 token.ThrowIfCancellationRequested();
                 if (art == null || Math.Min(art.PixelWidth, art.PixelHeight) <= width || !Agrees(t.Art, art)) return null;
                 return art;

@@ -56,7 +56,7 @@ public partial class Player
     }
     void SetSource()
     {
-        var name = p.Library ? "Library" : media.FriendlySource(media.Source);
+        var name = p.Library ? (track?.Stream==null?"Library":"Audius") : media.FriendlySource(media.Source);
         sourceLabel.Text = name == "" ? "Source" : name;
         source.ToolTip = media.Error != "" ? media.Error : "Media source  ·  " + sourceLabel.Text;
     }

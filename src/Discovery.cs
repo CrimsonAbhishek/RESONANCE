@@ -134,7 +134,7 @@ sealed class Discovery(ILyricProvider provider, TimeProvider time = null)
     {
         if (!double.IsFinite(duration) || duration < 0) duration = 0;
         var key = t?.Key;
-        string request = key + "|" + online + "|" + source;
+        string request = key + "|" + online + "|" + source + "|" + (t?.EmbeddedLyrics != null) + "|" + t?.Revision;
         var now = clock.GetUtcNow();
         bool same = identity == request && ProviderRules.SameLength(anchor, duration);
         if (!retry && same && now < recheck) return;
@@ -149,6 +149,29 @@ sealed class Discovery(ILyricProvider provider, TimeProvider time = null)
         if (t == null) { set(new([], "Waiting for music")); return; }
         var imported = Lyrics.LoadImport(t, duration);
         if (imported.Length > 0) { set(new(imported, "Local lyrics")); return; }
+        if (t.LocalPath != null)
+        {
+            var local = await Task.Run(() =>
+            {
+                try
+                {
+                    string path = Path.ChangeExtension(t.LocalPath, ".lrc");
+                    if (File.Exists(path) && new FileInfo(path).Length <= 262144)
+                    {
+                        var lines = Lyrics.Parse(File.ReadAllText(path));
+                        if (lines.Length > 0) return new LookupResult(lines, "LRC · beside file");
+                    }
+                }
+                catch { }
+                if (!string.IsNullOrWhiteSpace(t.EmbeddedLyrics))
+                {
+                    try { var words = Lyrics.Parse(t.EmbeddedLyrics); if (words.Length > 0) return new LookupResult(words, "Embedded lyrics"); } catch { }
+                }
+                return null;
+            });
+            if (token.IsCancellationRequested) return;
+            if (local != null) { set(local); return; }
+        }
         var saved = Lyrics.Load(t, duration);
         if (saved.Length > 0) { set(new(saved, "LRCLIB · offline")); return; }
         bool Matches(Entry e) => e.Key == key && ProviderRules.SameLength(e.Seconds, duration);
