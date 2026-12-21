@@ -1,8 +1,8 @@
-param([ValidateSet("tests","visual","gallery","performance","record","soak","transport")][string]$Mode="tests")
+param([ValidateSet("tests","visual","gallery","performance","record","soak","transport","native")][string]$Mode="tests")
 $ErrorActionPreference="Stop"
 $dotnet=if(Test-Path .tools/dotnet.exe){".tools/dotnet.exe"}else{"dotnet"}
-$bin="artifacts/s11/runner-$Mode"
-$dir="$PWD\artifacts\s11\$Mode"
+$bin="artifacts/c11/runner-$Mode"
+$dir="$PWD\artifacts\c11\$Mode"
 New-Item -ItemType Directory -Force $dir | Out-Null
 & $dotnet build src -c Release --no-restore -p:Review=true -o $bin
 if($LASTEXITCODE){throw "Review build failed"}

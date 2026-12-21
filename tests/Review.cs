@@ -28,6 +28,7 @@ public partial class Player {
  File.WriteAllText("report.txt","");poll.Stop();p=new(){Reduce=false,Quality=1};Apply();
  var mode=Environment.GetEnvironmentVariable("RESONANCE_RUN")??"visual";
  Log($"WPF tier {RenderCapability.Tier>>16}, monitors {Screen.AllScreens.Length}");
+ if(mode=="native"){await NativeCheck();return;}
  await media.Poll("Spotify.exe");Log($"Windows sessions {media.Sources.Length}, Spotify={media.Source.Contains("Spotify")}, native decode={media.Track?.Art?.PixelWidth}x{media.Track?.Art?.PixelHeight}");
  if(mode=="publisher"){await PublishStudy();return;}
  if(mode=="transport"){await DemoTransport();return;}

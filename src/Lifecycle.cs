@@ -181,17 +181,18 @@ public partial class Player
         {
             Sync();
             if (CanIdle(p.Idle, Native.Idle(), ambient || prefs != null || Native.Full())) Ambient(true);
-            await media.Poll(source);
+            if (p.Library) library.Snapshot(media); else await media.Poll(source);
             if (!CanFinish(request) || source != p.Source) return;
             if (track != media.Track) UpdateTrack(); else Discover();
             var c = media.Controls;
             prev.IsEnabled = c?.IsPreviousEnabled == true; next.IsEnabled = c?.IsNextEnabled == true;
             play.IsEnabled = c?.IsPlayPauseToggleEnabled == true || (media.Playing ? c?.IsPauseEnabled == true : c?.IsPlayEnabled == true);
+            if (p.Library) prev.IsEnabled = next.IsEnabled = play.IsEnabled = library.Items.Count > 0;
             PlaybackIcon(media.Playing, iconScale > 0 ? iconScale : 23);
-            seek.IsEnabled = c?.IsPlaybackPositionEnabled == true && media.Duration > 0;
+            seek.IsEnabled = (p.Library ? library.CanSeek : c?.IsPlaybackPositionEnabled == true) && media.Duration > 0;
             positionAt = Now; position = media.Position; seek.Maximum = Math.Max(1, media.Duration); seek.Opacity = media.Duration > 0 ? 1 : .35; total.Text = TimeText(media.Duration);
             SetSource();
-            changing = true; var v = sound.Volume; volume.IsEnabled = v >= 0; if (!volume.IsMouseCaptureWithin) volume.Value = Math.Max(0, v); changing = false;
+            changing = true; var v = p.Library ? library.Volume : sound.Volume; volume.IsEnabled = v >= 0; if (!volume.IsMouseCaptureWithin) volume.Value = Math.Max(0, v); changing = false;
             if (ambient) { clock.Text = DateTime.Now.ToString("HH:mm"); date.Text = DateTime.Now.ToString("dddd, d MMMM"); }
         }
         catch (Exception exception) { Diagnostic.Event("refresh", exception); if (CanFinish(request)) Notice("Waiting for the Windows player"); }
@@ -225,7 +226,7 @@ public partial class Player
         }
         if (ambient && now > nextClock) { clock.Text = DateTime.Now.ToString("HH:mm"); date.Text = DateTime.Now.ToString("dddd, d MMMM"); nextClock = now + 1; }
         bool visible = WindowState != WindowState.Minimized;
-        double pos = Media.Clock(position, now - positionAt, media.Rate, media.Playing, media.Duration);
+        double pos = p.Library ? library.Position : Media.Clock(position, now - positionAt, media.Rate, media.Playing, media.Duration);
         if (visible && (!hidden || signature) && now >= nextSeek)
         {
             nextSeek = now + .065;
@@ -261,7 +262,7 @@ public partial class Player
             double dy = !Reduce && p.Parallax ? (mouse.Y / ActualHeight - .5) * 8 : 0;
             bool motion = !Reduce && p.Motion && (media.Playing || ambient);
             drift.X = dx; drift.Y = dy + (motion ? 2.6 * Math.Sin(now * .53) : 0);
-            zoom.ScaleX = zoom.ScaleY = motion ? 1.015 + .015 * Math.Sin(now * .18) : 1;
+            zoom.ScaleX = zoom.ScaleY = 1;
         }
         if (now >= nextEdge - .001)
         {

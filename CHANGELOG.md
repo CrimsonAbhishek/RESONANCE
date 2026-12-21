@@ -1,3 +1,7 @@
+# 0.11.1 · Cinema Clarity and Independent Playback
+
+Windows native local playback, searchable library, queue, automatic Cinema framing, album overrides and original-size archive requests. No new runtime dependencies.
+
 # 0.11.0 · Symphony · Windows x64 release candidate
 
 - Living Canvas combines a domain-warped shader, album-derived pigments, controlled audio response, independent flash reduction and a responsive signature player.

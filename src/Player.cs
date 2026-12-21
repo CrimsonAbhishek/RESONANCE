@@ -82,12 +82,16 @@ public partial class Player : Window
 #endif
         (a, b) = Palette.From(null); targetA = a; targetB = b;
         accent.Color = a;
+        library = new Library(() => { if (!closing && p.Library) _ = Refresh(); }, Notice);
         Build();
         Loaded += async (_, _) =>
         {
             if (Height > SystemParameters.WorkArea.Height) { Height = SystemParameters.WorkArea.Height; Top = SystemParameters.WorkArea.Top; }
             Layout(); Schedule(true);
             SystemEvents.SessionSwitch += Session; SystemEvents.PowerModeChanged += Power;
+            #if REVIEW
+            if (Environment.GetEnvironmentVariable("RESONANCE_RUN") != "native")
+#endif
             await Refresh();
 #if REVIEW
  if(reviewing){await Review();return;}
@@ -108,7 +112,7 @@ public partial class Player : Window
         PreviewKeyDown += Keys;
         Closing += (_, _) =>
         {
-            closing = true; ++epoch; Schedule(false); poll.Stop(); media.Dispose(); StopArt();
+            closing = true; library.Stop(); ++epoch; Schedule(false); poll.Stop(); media.Dispose(); StopArt();
             SystemEvents.SessionSwitch -= Session; SystemEvents.PowerModeChanged -= Power;
             discovery.Stop(); DropHalos(); sound.Dispose(); Save();
         };
@@ -142,17 +146,18 @@ public partial class Player : Window
         var changed = track?.Key != media.Track?.Key || track?.Revision != media.Track?.Revision;
         track = media.Track;
         title.Text = string.IsNullOrWhiteSpace(track?.Title) ? track == null ? "Ready to listen" : "Untitled" : track.Title;
-        artist.Text = string.IsNullOrWhiteSpace(track?.Artist) ? track == null ? "Start playback in a music app" : "Unknown artist" : track.Artist;
+        artist.Text = string.IsNullOrWhiteSpace(track?.Artist) ? track == null ? p.Library ? "Open Library to select a track" : "Start playback in a music app" : "Unknown artist" : track.Artist;
         album.Text = track?.Album ?? "";
         foreach (var t in new[] { title, artist, album }) t.ToolTip = t.Text;
         if (changed) { discovery.Stop(); StopArt(); }
-        provenance = "Windows session"; fromNetwork = false; SetArt(track?.Art); Layout(); Discover();
+        manual = LoadOverride(track);
+        provenance = manual != null ? "Album override" : p.Library ? "Embedded" : "Windows session"; fromNetwork = false; SetArt(manual ?? track?.Art); Layout(); Discover();
     }
     void Discover(bool force = false)
     {
         if (closing || locked || suspended) return;
         _ = discovery.Request(track, media.Duration, p.Online, Receive, force, media.Source);
-        _ = artwork.Request(track, media.Duration, media.DecodeSize, p.OnlineArtwork, ArtResult, false, media.Source);
+        if (manual == null) _ = artwork.Request(track, media.Duration, media.DecodeSize, p.OnlineArtwork, ArtResult, false, media.Source);
     }
     void Receive(LookupResult r)
     {
@@ -201,6 +206,7 @@ public partial class Player : Window
     {
         if (!(action switch { "prev" => prev, "next" => next, "seek" => (Control)seek, _ => play }).IsEnabled) return;
         if (Inactive) return; int captured = epoch; var sourceId = p.Source;
+        if (p.Library) { library.Command(action,value); await Refresh(); return; }
         var error = await media.Send(action, value);
         if (!CanFinish(captured) || p.Source != sourceId) return;
         if (!string.IsNullOrEmpty(error)) Notice(error);

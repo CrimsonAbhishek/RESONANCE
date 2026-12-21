@@ -115,7 +115,8 @@ public partial class Player
     void ArtResult(ArtworkResult value)
     {
         if (Inactive) return;
-        provenance = value.Status; fromNetwork = value.Remote; SetArt(value.Art ?? track?.Art);
+        if (manual != null) return;
+        provenance = p.Library && !value.Remote ? "Embedded · " + value.Status.Replace("Windows artwork", "local") : value.Status; fromNetwork = value.Remote; SetArt(value.Art ?? track?.Art);
         if (artStatus != null) artStatus.Text = ArtInfo();
     }
     string ArtInfo() => fromNetwork ? provenance : activeArt == null ? "Waiting for a cover. The record motif marks missing artwork." : $"{provenance}  ·  {activeArt.PixelWidth} × {activeArt.PixelHeight} pixels";
@@ -191,7 +192,11 @@ public partial class Player
         bool lyric = Theatre, split = lyric && p.Split && big && !ambient;
         bool film = !lyric && p.Presentation == 1 && !ambient;
         int field = ambient ? p.AmbientCanvas ? 0 : 2 : lyric ? p.LyricBackdrop : p.CanvasMode;
-        bool backdropArt = activeArt != null && (film && p.Fill || ambient && !p.AmbientCanvas || !ambient && lyric && field == 2);
+        var dpi = VisualTreeHelper.GetDpi(this);
+        bool sufficient = activeArt != null && activeArt.PixelWidth >= w * dpi.DpiScaleX * .85 && activeArt.PixelHeight >= h * dpi.DpiScaleY * .85;
+        bool fill = p.Fill && (p.Cinema == 2 || p.Cinema == 0 && sufficient) && !fromNetwork;
+        if (film) field = p.Fill && p.Cinema != 1 ? 0 : 3;
+        bool backdropArt = activeArt != null && (film && fill || ambient && !p.AmbientCanvas || !ambient && lyric && field == 2);
         bool framed = !ambient && !lyric && !backdropArt;
         bool animate = (field == 0 || field == 1) && !backdropArt && (!film || p.Fill);
         var ratio = activeArt is { } img ? (double)img.PixelWidth / img.PixelHeight : 1;
@@ -206,7 +211,7 @@ public partial class Player
         ShowEl(header, !ambient); ShowEl(art, framed || split);
         ShowEl(copy, !lyric && !ambient || ambient && p.ShowTrack && !lyric);
         ShowEl(clockPane, ambient && p.ShowClock); ShowEl(lyricPane, lyric);
-        double top = film && !p.Fill && w < 1060 ? 102 : big ? 92 : 62, deckHeight = PlaceDeck(w, h, big), bottom = h - deckHeight;
+        double top = film && !fill && w < 1060 ? 102 : big ? 92 : 62, deckHeight = PlaceDeck(w, h, big), bottom = h - deckHeight;
         double avail = bottom - top, meta = big ? Math.Clamp(h * .138, 88, 152) : 88;
         bool longer = title.Text.Length > (big ? 36 : 25);
         double ts = (big ? Math.Clamp(h * (backdropArt ? .064 : .046), 29, 72) : backdropArt ? 34 : 26) * (longer ? .8 : 1);
@@ -219,6 +224,7 @@ public partial class Player
         double limit = split ? w * .35 : big ? w * (film ? .89 : .59) : w - 54;
         double aw = Math.Min(limit, area * ratio) * (framed && !film ? p.CoverSize : 1), ah = aw / ratio;
         if (split) { ah = Math.Min(avail * .78, aw / ratio); aw = ah * ratio; }
+        if (film && animate && activeArt != null) { aw = Math.Min(aw, activeArt.PixelWidth * 1.15 / dpi.DpiScaleX); ah = aw / ratio; }
         if (signature) { aw = Math.Min(w * .431, (h - 140) * ratio) * p.CoverSize; ah = aw / ratio; }
         double ay = signature ? (h - ah) / 2 + 11 : split ? top + (avail - ah) / 2 : top + Math.Max(0, (area - ah) * .58);
         Box(art, signature ? w * .292 - aw / 2 : split ? w * .06 + (w * .35 - aw) / 2 : (w - aw) / 2, ay, aw, ah);
@@ -260,7 +266,7 @@ public partial class Player
         }
         lighting.Foreground = p.Light ? accent : Brushes.White; lyrics.Foreground = lyric ? accent : Brushes.White;
         ShowEl(fit, film);
-        fit.Content = p.Fill ? "Show original" : "Fill screen";
+        fit.Content = fill ? "Cinema Fill" : animate ? "Living Cinema" : "Original";
         ShowEl(marker, lyric && !ambient && w >= 1050);
         Box(marker, 24, 22, Math.Min(260, w * .225), 36);
         ShowEl(miniature, activeArt != null); Box(miniature, 0, 0, 36, 36); miniature.Clip = new RectangleGeometry(new(0, 0, 36, 36), 6, 6); legend.Margin = new(46, 0, 0, 0);

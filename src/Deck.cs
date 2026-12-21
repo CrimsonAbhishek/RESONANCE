@@ -56,7 +56,7 @@ public partial class Player
     }
     void SetSource()
     {
-        var name = media.FriendlySource(media.Source);
+        var name = p.Library ? "Library" : media.FriendlySource(media.Source);
         sourceLabel.Text = name == "" ? "Source" : name;
         source.ToolTip = media.Error != "" ? media.Error : "Media source  ·  " + sourceLabel.Text;
     }
@@ -79,7 +79,7 @@ public partial class Player
         compactMode = Symbol("mode", "Presentation", () => Menu(compactMode, names, Theatre ? 2 : p.Presentation, Present));
         close = Symbol("x", "Close", Close, 17); min = Symbol("min", "Minimize", () => WindowState = WindowState.Minimized, 17);
         foreach (var button in new[] { compactMode, settings, expand, full, min, close }) tools.Children.Add(button);
-        fit = TextButton("Show original", () => { p.Fill = !p.Fill; Apply(); Reveal(cinema); });
+        fit = TextButton("Show original", () => Menu(fit, CinemaNames, p.Cinema, CinemaMode));
         body.Children.Add(fit);
         controls.Children.Add(capsule); capsule.Child = deck; capsule.Background = Glass(217); capsule.BorderThickness = new(1); capsule.BorderBrush = Hairline;
         prev = Symbol("prev", "Previous  ·  Left", () => Command("prev")); next = Symbol("next", "Next  ·  Right", () => Command("next"));
@@ -92,7 +92,7 @@ public partial class Player
         soundButton = Symbol("vol", "Output volume", VolumePopup);
         NameOf(seek, "Playback position"); NameOf(volume, "Windows output volume");
         seek.Foreground = volume.Foreground = accent;
-        volume.ValueChanged += (_, _) => { if (!changing) sound.Volume = (float)volume.Value; };
+        volume.ValueChanged += (_, _) => { if (!changing) { if (p.Library) library.Volume = volume.Value; else sound.Volume = (float)volume.Value; } };
         seek.PreviewMouseLeftButtonDown += (_, _) => dragging = true;
         seek.AddHandler(Mouse.PreviewMouseUpEvent, new MouseButtonEventHandler((_, _) => { if (dragging) { dragging = false; Command("seek", seek.Value); } }), true);
         seek.LostMouseCapture += (_, _) => { if (dragging) { dragging = false; Command("seek", seek.Value); } };
@@ -176,12 +176,12 @@ public partial class Player
     }
     void SelectSource()
     {
-        media.Select(p.Source); discovery.Stop(); StopArt(); Save(); _ = Refresh();
+        SwitchProvider(false); media.Select(p.Source); discovery.Stop(); StopArt(); Save(); _ = Refresh();
     }
     void Sources()
     {
         var ids = new[] { "" }.Concat(media.Sources).ToArray();
-        Menu(source, ids.Select(x => x == "" ? "Automatic" : media.FriendlySource(x, true)).ToArray(), Array.IndexOf(ids, p.Source), i => { p.Source = ids[i]; SelectSource(); });
+        Menu(source, new[]{"RESONANCE Library"}.Concat(ids.Select(x => x == "" ? "External media sessions" : media.FriendlySource(x, true))).ToArray(), p.Library ? 0 : 1+Array.IndexOf(ids,p.Source), i => { if(i==0) OpenLibrary(); else { p.Source=ids[i-1]; SelectSource(); } });
     }
     void Fly(FrameworkElement target, FrameworkElement child, PlacementMode where)
     {
@@ -207,7 +207,7 @@ public partial class Player
     {
         if (volume.Parent is System.Windows.Controls.Panel old) old.Children.Remove(volume);
         volume.Width = 158; var stack = new StackPanel { Margin = new(10) };
-        stack.Children.Add(Label("Windows output", 13, true)); stack.Children.Add(volume);
+        stack.Children.Add(Label(p.Library ? "Library volume" : "Windows output", 13, true)); stack.Children.Add(volume);
         Fly(soundButton, stack, PlacementMode.Top);
     }
 }

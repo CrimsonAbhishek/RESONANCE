@@ -1,4 +1,4 @@
-param([string]$Exe="artifacts\s11\portable\RESONANCE.exe")
+param([string]$Exe="artifacts\c11\portable\RESONANCE.exe")
 $ErrorActionPreference="Stop"
 Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @"
@@ -30,7 +30,7 @@ $graphics=[Drawing.Graphics]::FromImage($bitmap)
 $dc=$graphics.GetHdc()
 [Smoke]::PrintWindow($handle,$dc,2)
 $graphics.ReleaseHdc($dc)
-$bitmap.Save("$PWD\artifacts\s11\Clean.png")
+$bitmap.Save("$PWD\artifacts\c11\Clean.png")
 $graphics.Dispose()
 $bitmap.Dispose()
 $cpu=$proc.CPU

@@ -1,0 +1,12 @@
+# 0.11.1 · Cinema and playback verification
+
+Windows x64, WPF tier 2, one 1920 × 1080 display. Previous checkpoint checkpoint-0.11.0-before-clarity.
+
+- Review build, native mode with external polling bypassed. Imported two original 18-second MP3 tones with original embedded PNG designs. Reloaded index, verified native play, stable pause, seek to 6 seconds, resume, previous, next and automatic advance. AAC, FLAC, M4A and WAV fixtures separately advanced their Windows playback clocks.
+- Fullscreen WPF root captures in artifacts/c11/native. Living.png shows automatic framing at 300 × 300. Fill.png shows the manual 3200 × 1800 replacement. Original.png shows its uncropped presentation. Embedded.png shows track two with the original 3200 × 1800 tag. Circles retained aspect ratio. Words.png shows the imported second cue after the seek. Library.png captures window content. Review used original test artwork, not commercial album covers.
+- Reactive mode enabled, mix RMS 0.01041. Other output can contribute. No isolated proof of light intensity tracking or live LRCLIB test in this sprint. No Spotify or VLC process observed. A browser session was present and was left untouched.
+- Existing suite completed with 113 PASS lines including completion. This was an intermediate build. Native checks repeated after fixing absent override removal. Final small edits to initial shuffle, preview, provenance and review startup received release build and smoke coverage only. Folder picker, repeat, shuffle and queue UX not independently exercised.
+- MusicBrainz controlled HTTPS query returned 503. Connection 3.18 s, TLS established by 7.71 s, first byte 7.93 s. No further live retries. Original-size archive retrieval remains unverified.
+- Published ZIP extracted to a fresh directory and executable hash compared. Portable profile smoke test returned 0. Window observed at 5.436 s, 161.9 MiB working set, 0.31% CPU over five seconds in that run. Separate extracted launch with isolated fixture index and Library selected verified Play via Windows UI Automation, title Tidal Study 1 and elapsed 0:04.
+
+To repeat the native review place 1.mp3 and 2.mp3 with these cover dimensions and distinct album tags plus 2.png in artifacts/c11/native. Add sample.wav, sample.flac, sample.aac and sample.m4a for codec checks. Run scripts/Review.ps1 -Mode native. Fixtures and profile data are excluded from distribution.

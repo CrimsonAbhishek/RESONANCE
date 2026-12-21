@@ -315,7 +315,7 @@ sealed class Media : IDisposable
         var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
         int size = DecodeSize;
         if (hash == imageHash && decoded == size) return lastArt;
-        var image = await Task.Run(() => DecodeImage(bytes, size), token).WaitAsync(token);
+        var image = await Task.Run(() => DecodeImage(bytes, int.MaxValue), token).WaitAsync(token);
         token.ThrowIfCancellationRequested();
         imageHash = hash; decoded = size; lastArt = image;
         return image;
@@ -338,7 +338,7 @@ sealed class Media : IDisposable
             data.Position = 0;
             var b = new BitmapImage();
             b.BeginInit(); b.StreamSource = data; b.CacheOption = BitmapCacheOption.OnLoad;
-            int size = Math.Min(maxSide, 3840);
+            int size = maxSide;
             if (Math.Max(w, h) > size)
             {
                 if (w >= h) b.DecodePixelWidth = size; else b.DecodePixelHeight = size;

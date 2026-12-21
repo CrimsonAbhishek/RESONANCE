@@ -97,7 +97,7 @@ public partial class Player
             c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) { set(c.SelectedIndex); Change(); } }; Add(label, c, () => set(def));
         }
         void Confirm(string prompt, Action run) { if (ConfirmWith(prefs, "Confirm change", prompt, "Continue")) run(); }
-        void Replace(Preferences value) { sound.Dispose(); value.Online = value.Online && p.Online; value.SavePermitted &= p.SavePermitted; value.OnlineArtwork &= p.OnlineArtwork; p = value; Apply(); RenderSettings(); }
+        void Replace(Preferences value) { sound.Dispose(); value.Online = value.Online && p.Online; value.SavePermitted &= p.SavePermitted; value.OnlineArtwork &= p.OnlineArtwork; SwitchProvider(value.Library); p = value; Apply(); RenderSettings(); }
         void Swatch(string label, string value, string initial, Action<string> set)
         {
             var color = new Border { Background = Ink(value), Height = 22, Width = 22, CornerRadius = new(11), Margin = new(0, 0, 10, 0) };
@@ -119,7 +119,7 @@ public partial class Player
         void ViewArt()
         {
             var view = new Grid { Height = 156, ClipToBounds = true, Background = Panel, Margin = new(0, 2, 0, 10) };
-            artPreview = new Image { Source = activeArt, Stretch = p.Presentation == 1 && p.Fill ? Stretch.UniformToFill : Stretch.Uniform };
+            artPreview = new Image { Source = activeArt, Stretch = cinema.IsVisible ? Stretch.UniformToFill : Stretch.Uniform };
             view.Children.Add(artPreview);
             waitingArt = Label("   Waiting for artwork", 15); view.Children.Add(waitingArt); ShowEl(waitingArt, activeArt == null);
             page.Children.Add(view);
@@ -178,7 +178,9 @@ public partial class Player
                 Flag("Ambient lyrics", p.AmbientLyrics, x => p.AmbientLyrics = x); break;
             case "Artwork":
                 ViewArt();
-                Flag("Full-bleed cinema", p.Fill, x => { p.Fill = x; Dispatcher.InvokeAsync(RenderSettings); }, true);
+                Pick("Cinema framing", CinemaNames, p.Cinema, CinemaMode);
+                ActionRow("Choose album image…", ChooseImage);
+                ActionRow("Remove album override", () => Override(track,null));
                 Flag("Slow movement", p.Motion, x => p.Motion = x, true);
                 Flag("Pointer parallax", p.Parallax, x => p.Parallax = x);
                 artStatus = Label(ArtInfo(), 14); artStatus.TextWrapping = TextWrapping.Wrap; artStatus.Margin = new(0, 10, 0, 20); page.Children.Add(artStatus);
@@ -193,6 +195,8 @@ public partial class Player
                 if (p.OnlineArtwork) ActionRow("Check this cover again", () => { if (track != null && !Inactive) _ = artwork.Request(track, media.Duration, media.DecodeSize, true, ArtResult, true, media.Source); });
                 ActionRow("Clear artwork memory", () => { artwork.Clear(); if (track != null) artwork.UseOriginal(track, ArtResult); }); break;
             case "Music sources":
+                ActionRow("RESONANCE Library", OpenLibrary);
+                ActionRow("External media sessions", SelectSource);
                 var names = new[] { "" }.Concat(media.Sources).ToArray();
                 Pick("Player", names.Select(x => x == "" ? "Automatic" : media.FriendlySource(x, true)).ToArray(), Array.IndexOf(names, p.Source), x => { p.Source = names[x]; SelectSource(); });
                 Hint("Windows supplies playback controls. If your selected app closes, RESONANCE follows the active session. Volume changes the selected Windows output."); break;
@@ -278,7 +282,7 @@ public partial class Player
                 Flag("Reduced motion", p.Reduce, x => p.Reduce = x, !SystemParameters.ClientAreaAnimation);
                 Hint("Starts with your Windows preference. Turn off for animated lyrics, artwork motion and reactive lighting. This switch affects RESONANCE only.");
                 Hint("Space     Play or pause\n←  →        Previous or next\nE              Change layout\nF11          Full screen\n1 – 4         Presentation modes\nG              Player lighting\nL               Lyrics\n,                Preferences\nEsc           Leave full screen or settings"); break;
-            default: Hint("RESONANCE    /    0.11.0   ·   Symphony\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
+            default: Hint("RESONANCE    /    0.11.1   ·   Symphony\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
         }
     }
 }

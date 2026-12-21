@@ -118,7 +118,7 @@ sealed class ArchiveArtwork : IArtworkProvider
         bool jpeg = mime == "image/jpeg" && bytes[0] == 255 && bytes[1] == 216 && bytes[2] == 255;
         bool png = mime == "image/png" && bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
         if (!jpeg && !png) return null;
-        var decoded = Media.DecodeImage(bytes, Math.Clamp(maxSize, 256, 1200));
+        var decoded = Media.DecodeImage(bytes, maxSize > 1200 ? int.MaxValue : Math.Clamp(maxSize, 256, 1200));
         if (decoded == null || !decoded.IsFrozen || Math.Min(decoded.PixelWidth, decoded.PixelHeight) < 256 ||
             Math.Abs((double)decoded.PixelWidth / decoded.PixelHeight - 1) > .14) return null;
         return decoded;
@@ -182,7 +182,7 @@ sealed class ArchiveArtwork : IArtworkProvider
             ProviderRules.Canon(t.Artist) == "" || !double.IsFinite(seconds) || seconds is < 2 or > 3600)
             return Local("Artwork needs title, artist, album and duration");
         int width = Math.Max(t.Art?.PixelWidth ?? 0, t.Art?.PixelHeight ?? 0);
-        if (width >= Math.Min(pixels, 1200)) return Local("Windows artwork · original resolution");
+        if (width >= pixels) return Local("Windows artwork · original resolution");
 
         using var reply = await Get(SearchUri(t, seconds), true, token).ConfigureAwait(false);
         if ((int)reply.StatusCode is 429 or 503) return Local("Artwork service busy · keeping original");
@@ -192,7 +192,7 @@ sealed class ArchiveArtwork : IArtworkProvider
         string release = Release(doc.RootElement, t, seconds);
         if (release == null) return Local("No unique release · keeping original");
         bool cacheable = ProviderRules.MayCache(reply);
-        var uri = new Uri($"https://coverartarchive.org/release/{release}/front-1200");
+        var uri = new Uri($"https://coverartarchive.org/release/{release}/front{(pixels > 1200 ? "" : "-1200")}");
         for (int hop = 0; hop <= 4; hop++)
         {
             token.ThrowIfCancellationRequested();
@@ -263,7 +263,7 @@ sealed class ArtworkDiscovery(IArtworkProvider service = null)
     public async Task Request(Track track, double duration, int pixels, bool online, Action<ArtworkResult> set, bool force = false, string source = "")
     {
         string key = track?.Key;
-        int size = Math.Clamp(pixels, 256, 1200);
+        int size = Math.Clamp(pixels, 256, 3840);
         if (!double.IsFinite(duration)) duration = 0;
         string request = key + "|" + online + "|" + source + "|" + size;
         if (!force && identity == request && ReferenceEquals(thumbnail, track?.Art) && ProviderRules.SameLength(anchor, duration)) return;

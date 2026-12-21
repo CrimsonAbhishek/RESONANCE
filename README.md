@@ -1,8 +1,8 @@
-# RESONANCE · Symphony 0.11.0
+# RESONANCE · Symphony 0.11.1
 
 **Music, made visible.** A local Windows music companion with an album-derived moving canvas, timed typography, ambient clock and optional desktop lighting.
 
-Extract the win-x64 ZIP and run RESONANCE.exe. Start playback in a Windows media app. Press **E** for the signature player, **3** for Lyric Theatre or **4** for Ambient Cinema. Press the comma key to open preferences. See [Quick start](QUICK_START.md), [privacy](PRIVACY.md) and [known limits](docs/KNOWN_LIMITATIONS.md).
+Extract the win-x64 ZIP and run RESONANCE.exe. Choose RESONANCE Library in the source menu to import local files or follow an external session. Press **E** for the signature player, **3** for Lyric Theatre or **4** for Ambient Cinema. Press the comma key to open preferences. See [Quick start](QUICK_START.md), [privacy](PRIVACY.md) and [known limits](docs/KNOWN_LIMITATIONS.md).
 
 Targets Windows 10 2004 (build 19041) or later and Windows 11, x64. Portable, self-contained and unsigned. No installer, elevated privileges, account, startup task, remote update or telemetry. Music and any account stay in the original player. Playback capabilities depend on the Windows session.
 
@@ -18,7 +18,7 @@ dotnet build src -c Release --no-restore
 ./scripts/Package.ps1
 ```
 
-Package publishes a self-contained single executable with separate documentation and licence notices, computes checksums and extracts the archive for inspection. The output is releases/RESONANCE-0.11.0. To test in an isolated local profile, launch with `--portable` from a writable directory.
+Package publishes a self-contained single executable with separate documentation and licence notices, computes checksums and extracts the archive for inspection. The output is releases/RESONANCE-0.11.1. To test in an isolated local profile, launch with `--portable` from a writable directory.
 
 ## Optional service identification
 

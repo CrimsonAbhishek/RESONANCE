@@ -1,8 +1,10 @@
-# Privacy · Symphony 0.11.0
+# Privacy · Symphony 0.11.1
 
 RESONANCE runs on demand. It has no telemetry, advertising, account, update check or background service. A fresh profile makes no application requests for artwork or lyrics until you opt in. Existing LRCLIB preferences migrate from previous versions. Artwork has independent consent.
 
 ## Local processing
+
+Library mode stores file paths and tags in library.json and selected image paths in Covers under the profile. Close the app and remove these entries to forget them. Do not distribute UserData. Online opt-ins also apply to local tags, which can include filenames when titles are missing. Audio stays local.
 
 Windows media sessions supply application IDs, playback capabilities, timing, title, artist, album and available artwork. If a preferred app is unavailable, automatic selection can include browser tabs or another active source. Online settings apply to any selected session, so turn them off before playing private material. RESONANCE sends supported commands to the selected session. It never needs music credentials.
 
