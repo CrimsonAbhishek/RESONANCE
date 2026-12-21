@@ -2,9 +2,15 @@
 
 **Music, made visible.** A local Windows music companion with an album-derived moving canvas, timed typography, ambient clock and optional desktop lighting.
 
+[Download the portable Windows x64 ZIP](https://github.com/CrimsonAbhishek/RESONANCE/releases/latest/download/RESONANCE-0.11.1-win-x64.zip) and see [verification results](docs/CLARITY_TESTS.md).
+
 Extract the win-x64 ZIP and run RESONANCE.exe. Choose RESONANCE Library in the source menu to import local files or follow an external session. Press **E** for the signature player, **3** for Lyric Theatre or **4** for Ambient Cinema. Press the comma key to open preferences. See [Quick start](QUICK_START.md), [privacy](PRIVACY.md) and [known limits](docs/KNOWN_LIMITATIONS.md).
 
-Targets Windows 10 2004 (build 19041) or later and Windows 11, x64. Portable, self-contained and unsigned. No installer, elevated privileges, account, startup task, remote update or telemetry. Music and any account stay in the original player. Playback capabilities depend on the Windows session.
+Targets Windows 10 2004 (build 19041) or later and Windows 11, x64. Portable, self-contained and unsigned. No installer, elevated privileges, account, startup task, remote update or telemetry. Local playback uses Windows codecs. External controls depend on the selected session.
+
+![Living Cinema with original test artwork](docs/screens/Living.png)
+
+[Library](docs/screens/Library.png) · [Cinema Fill](docs/screens/Fill.png) · [Lyric Theatre](docs/screens/Words.png)
 
 ## Build locally
 
@@ -26,6 +32,6 @@ Source builds are local-only until the maintainer supplies their own real develo
 
 ## Validation
 
-Use the tests, visual, gallery, transport, record, performance or soak argument to scripts/Review.ps1 in an interactive Windows session. Review code compiles only with Review=true. Tests use separate settings under artifacts/s11. Windows tests create a temporary private media publisher and test windows. Visual runs briefly use the default output, overlays, full screen and the network. Keep the desktop clear and private. The local gallery and shipping studies require earlier private artwork inputs which are intentionally excluded. Without them core regression tests still work and visual fixtures have missing art. Recording requires a local Python installation with Pillow and FFmpeg with libx264. These developer tools are excluded from distribution.
+Use the tests, visual, gallery, transport, record, performance or soak argument to scripts/Review.ps1 in an interactive Windows session. Review code compiles only with Review=true. Tests use separate settings under artifacts/c11. Windows tests create a temporary private media publisher and test windows. Visual runs briefly use the default output, overlays, full screen and the network. Keep the desktop clear and private. The local gallery and shipping studies require earlier private artwork inputs which are intentionally excluded. Without them core regression tests still work and visual fixtures have missing art. Recording requires a local Python installation with Pillow and FFmpeg with libx264. These developer tools are excluded from distribution.
 
 See the [architecture](docs/ARCHITECTURE.md), [design system](docs/DESIGN_SYSTEM.md), [test report](docs/TEST_REPORT.md) and [release checklist](docs/RELEASE_CHECKLIST.md). Original code and assets use the [MIT licence](LICENSE). Third-party components and media retain their own terms.
