@@ -6,15 +6,19 @@
 <RuntimeIdentifier>win-x64</RuntimeIdentifier><SelfContained>true</SelfContained>
 <PublishSingleFile>true</PublishSingleFile><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
 <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-<ApplicationIcon>Resonance.ico</ApplicationIcon><Version>0.10.0</Version>
+<ApplicationIcon>Resonance.ico</ApplicationIcon><Version>0.11.0</Version>
 </PropertyGroup>
 <ItemGroup><PackageReference Include="NAudio.Wasapi" Version="2.2.1"/></ItemGroup>
 <PropertyGroup><!-- WPF owns DPI awareness. WinForms is used only for Screen enumeration. --><NoWarn>$(NoWarn);WFO0003</NoWarn><ApplicationManifest>dpi.manifest</ApplicationManifest></PropertyGroup>
 <PropertyGroup Condition="'$(Review)'=='true'"><DefineConstants>$(DefineConstants);REVIEW</DefineConstants></PropertyGroup>
-<ItemGroup Condition="'$(Review)'=='true'"><Compile Include="../tests/Review.cs;../tests/TransportTour.cs"/></ItemGroup>
+<ItemGroup Condition="'$(Review)'=='true'"><Compile Include="../tests/Review.cs;../tests/TransportTour.cs;../tests/*Checks.cs"/></ItemGroup>
 <Import Project="../.tools/Provider.props" Condition="Exists('../.tools/Provider.props')" />
+<Import Project="../.tools/Artwork.props" Condition="Exists('../.tools/Artwork.props')" />
 <ItemGroup>
 <Resource Include="Perimeter.ps"/>
+<Resource Include="Canvas.ps"/>
+
+<AssemblyMetadata Include="ArtworkClientContact" Value="$(ArtworkClientContact)" />
 <AssemblyMetadata Include="LyricsClientContact" Value="$(LyricsClientContact)" />
 </ItemGroup>
 </Project>

@@ -1,4 +1,4 @@
-param([string]$Exe="artifacts\r10\portable\RESONANCE.exe")
+param([string]$Exe="artifacts\s11\portable\RESONANCE.exe")
 $ErrorActionPreference="Stop"
 Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @"
@@ -10,25 +10,27 @@ public static class Smoke {
 }
 "@ -ReferencedAssemblies System.Drawing.Primitives
 $watch=[Diagnostics.Stopwatch]::StartNew()
-$proc=Start-Process -FilePath $Exe -PassThru
+$proc=Start-Process -FilePath $Exe -ArgumentList '--portable' -PassThru
 for($i=0;$i -lt 140;$i++){
  Start-Sleep -Milliseconds 80
  $proc.Refresh()
  if($proc.HasExited){throw "Early exit $($proc.ExitCode)"}
- if($proc.MainWindowHandle -ne 0){break}
+ if($proc.MainWindowHandle -ne 0 -and $proc.MainWindowTitle -eq "RESONANCE"){break}
 }
 "window ms $($watch.ElapsedMilliseconds)"
+$handle=$proc.MainWindowHandle
+if($handle -eq 0 -or $proc.MainWindowTitle -ne "RESONANCE"){throw "No player window"}
 Start-Sleep -Seconds 3
 $proc.Refresh()
-$handle=$proc.MainWindowHandle
 $rect=New-Object Drawing.Rectangle
 [Smoke]::GetWindowRect($handle,[ref]$rect)
+if($rect.Width-$rect.X -lt 360){throw "Unexpected window width"}
 $bitmap=New-Object Drawing.Bitmap ($rect.Width-$rect.X),($rect.Height-$rect.Y)
 $graphics=[Drawing.Graphics]::FromImage($bitmap)
 $dc=$graphics.GetHdc()
 [Smoke]::PrintWindow($handle,$dc,2)
 $graphics.ReleaseHdc($dc)
-$bitmap.Save("$PWD\artifacts\live.png")
+$bitmap.Save("$PWD\artifacts\s11\Clean.png")
 $graphics.Dispose()
 $bitmap.Dispose()
 $cpu=$proc.CPU

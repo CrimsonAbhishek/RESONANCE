@@ -2,7 +2,10 @@ using Microsoft.Win32;
 public partial class Player
 {
     static string[] modes = ["Aurora", "Traveling light", "Album spectrum", "Beat pulse", "Audio spectrum", "Cinematic breathing", "Meteor trail", "Custom gradient", "Hybrid reactive"];
-    static string[] styles = ["Classic", "Karaoke", "Kinetic", "Floating", "Focus and depth", "Elastic", "Orbit", "Constellation", "Cascade", "Minimal fade"];
+    LivingCanvas canvasPreview;
+    TextBlock artStatus, waitingArt;
+    Image artPreview;
+    static string[] styles = ["Editorial", "Karaoke", "Kinetic", "Floating", "Focus and depth", "Elastic", "Orbit", "Constellation", "Cascade", "Minimal Cinema", "Dimensional"];
     StackPanel page;
     Edges preview;
     VerseView lyricPreview;
@@ -48,19 +51,19 @@ public partial class Player
             RenderSettings(); scroller.ScrollToTop(); Sync();
         }
         void Group(string name) { var l = Label(name, 10, true); l.Foreground = Ink("#96969D"); l.Margin = new(16, 16, 0, 8); nav.Children.Add(l); }
-        foreach (var name in new[] { "General", "Appearance", "Music sources", "Artwork", "Lyrics", "Ambient lighting", "Audio analysis", "Displays", "Performance", "Accessibility", "About" })
+        foreach (var name in new[] { "General", "Appearance", "Living Canvas", "Music sources", "Artwork", "Lyrics", "Ambient lighting", "Audio analysis", "Displays", "Ambient Cinema", "Performance", "Accessibility", "About" })
         {
             if (name == "General") Group("EXPERIENCE"); if (name == "Ambient lighting") Group("LIGHT & SOUND"); if (name == "Performance") Group("SYSTEM");
-            var button = Btn(name, name, () => Select(name), false); button.FontSize = 14; button.Height = 40; button.HorizontalContentAlignment = HorizontalAlignment.Left; button.Padding = new(16, 0, 6, 0); nav.Children.Add(button);
+            var button = Btn(name, name, () => Select(name), false); button.FontSize = 14; button.Height = 36; button.HorizontalContentAlignment = HorizontalAlignment.Left; button.Padding = new(16, 0, 6, 0); nav.Children.Add(button);
         }
         Select(section);
-        prefs.Closed += (_, _) => { prefs = null; preview = null; lyricPreview = null; Apply(); Wake(); };
+        prefs.Closed += (_, _) => { prefs = null; preview = null; lyricPreview = null; canvasPreview = null; artStatus = null; artPreview = null; waitingArt = null; Apply(); Wake(); };
         prefs.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && !(e.OriginalSource is ComboBox cb && cb.IsDropDownOpen)) prefs.Close(); };
         prefs.ShowDialog();
     }
     void RenderSettings()
     {
-        page.Children.Clear(); preview = null; lyricPreview = null;
+        page.Children.Clear(); preview = null; lyricPreview = null; canvasPreview = null; artStatus = null; artPreview = null; waitingArt = null;
         var heading = Label(section, 32, true); heading.Margin = new(0, 0, 0, 16); page.Children.Add(heading);
         void Hint(string text)
         {
@@ -74,7 +77,7 @@ public partial class Player
         void Add(string label, FrameworkElement field, Action reset)
         {
             NameOf(field, label); var back = Btn("\uE777", "Reset " + label, () => { reset(); Change(); RenderSettings(); }); back.FontSize = 12;
-            var row = Pair(Label(label, 14), Row(field, back)); row.Margin = new(0, 7, 0, 7); page.Children.Add(new Border { BorderBrush = new SolidColorBrush(Color.FromArgb(15, 255, 255, 255)), BorderThickness = new(0, 0, 0, 1), Child = row });
+            var fieldName = Label(label, 14); fieldName.TextWrapping = TextWrapping.Wrap; fieldName.Margin = new(0, 0, 12, 0); var row = Pair(fieldName, Row(field, back)); row.Margin = new(0, 7, 0, 7); page.Children.Add(new Border { BorderBrush = new SolidColorBrush(Color.FromArgb(15, 255, 255, 255)), BorderThickness = new(0, 0, 0, 1), Child = row });
         }
         void Flag(string label, bool value, Action<bool> set, bool def = false)
         {
@@ -94,7 +97,7 @@ public partial class Player
             c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) { set(c.SelectedIndex); Change(); } }; Add(label, c, () => set(def));
         }
         void Confirm(string prompt, Action run) { if (ConfirmWith(prefs, "Confirm change", prompt, "Continue")) run(); }
-        void Replace(Preferences value) { sound.Dispose(); value.Online = value.Online && p.Online; value.SavePermitted &= p.SavePermitted; p = value; Apply(); RenderSettings(); }
+        void Replace(Preferences value) { sound.Dispose(); value.Online = value.Online && p.Online; value.SavePermitted &= p.SavePermitted; value.OnlineArtwork &= p.OnlineArtwork; p = value; Apply(); RenderSettings(); }
         void Swatch(string label, string value, string initial, Action<string> set)
         {
             var color = new Border { Background = Ink(value), Height = 22, Width = 22, CornerRadius = new(11), Margin = new(0, 0, 10, 0) };
@@ -116,15 +119,18 @@ public partial class Player
         void ViewArt()
         {
             var view = new Grid { Height = 156, ClipToBounds = true, Background = Panel, Margin = new(0, 2, 0, 10) };
-            var artPreview = new Image { Source = track?.Art, Stretch = p.Presentation == 1 && p.Fill ? Stretch.UniformToFill : Stretch.Uniform };
+            artPreview = new Image { Source = activeArt, Stretch = p.Presentation == 1 && p.Fill ? Stretch.UniformToFill : Stretch.Uniform };
             view.Children.Add(artPreview);
-            if (track?.Art == null) view.Children.Add(Label("   Waiting for artwork", 15));
+            waitingArt = Label("   Waiting for artwork", 15); view.Children.Add(waitingArt); ShowEl(waitingArt, activeArt == null);
             page.Children.Add(view);
         }
         void Sub(string text) { var label = Label(text, 12, true); label.Foreground = accent; label.Margin = new(0, 22, 0, 6); page.Children.Add(label); }
         switch (section)
         {
             case "General":
+                Sub("STUDIO PRESETS");
+                Presets();
+                Hint("Choose a look to apply its colour, motion, lighting and type. Your source, privacy and accessibility choices stay in place.");
                 Hint("Ambient mode shows a clock and your music after inactivity. Set minutes to zero for manual activation only.");
                 Range("Idle minutes", p.Idle, 0, 120, 0, x => p.Idle = (int)x, 1);
                 Pick("Ambient shortcut", ["A", "F8", "F9"], p.Shortcut, x => p.Shortcut = x);
@@ -146,6 +152,28 @@ public partial class Player
                 Pick("Presentation", ["Floating Album", "Album Cinema", "Lyric Theatre"], p.Lyrics ? 2 : p.Presentation, x => { Present(x); Dispatcher.InvokeAsync(RenderSettings); });
                 Range("Album tint", p.Tint, 0, 1, .65, x => p.Tint = x);
                 Range("Type scale", p.TextSize, .7, 1.5, 1, x => p.TextSize = x);
+                Flag("Centred cover in wide view", p.Centered, x => p.Centered = x);
+                Range("Cover size", p.CoverSize, .5, 1, .94, x => p.CoverSize = x);
+                break;
+            case "Living Canvas":
+                CanvasPanel();
+                Pick("Backdrop", ["Living Canvas", "Silver", "Soft cover", "Obsidian"], p.CanvasMode, x => p.CanvasMode = x);
+                Range("Motion speed", p.Flow, 0, 2.5, .84, x => p.Flow = x);
+                Range("Colour intensity", p.Colour, 0, 2, 1, x => p.Colour = x);
+                Range("Diffusion", p.Diffusion, 0, 1, .56, x => p.Diffusion = x);
+                Range("Depth", p.Depth, 0, 1, .77, x => p.Depth = x);
+                Range("Brightness", p.Brightness, .15, 1.3, .83, x => p.Brightness = x);
+                Range("Audio response", p.CanvasAudio, 0, 1, .48, x => p.CanvasAudio = x);
+                Hint("Responds to all sounds on the selected Windows output during playback. Set to zero for independent motion.");
+                Flag("Custom palette", p.ManualPalette, x => p.ManualPalette = x);
+                Swatch("First colour", p.First, "#ED8559", x => p.First = x);
+                Swatch("Second colour", p.Second, "#52C4B9", x => p.Second = x);
+                break;
+            case "Ambient Cinema":
+                Flag("Living Canvas", p.AmbientCanvas, x => p.AmbientCanvas = x, true);
+                Flag("Show clock", p.ShowClock, x => p.ShowClock = x, true);
+                Pick("Clock position", ["Centre", "Left", "Right"], p.ClockPosition, x => p.ClockPosition = x);
+                Range("Clock size", p.ClockSize, .55, 1.4, 1, x => p.ClockSize = x);
                 Flag("Ambient track details", p.ShowTrack, x => p.ShowTrack = x, true);
                 Flag("Ambient lyrics", p.AmbientLyrics, x => p.AmbientLyrics = x); break;
             case "Artwork":
@@ -153,28 +181,39 @@ public partial class Player
                 Flag("Full-bleed cinema", p.Fill, x => { p.Fill = x; Dispatcher.InvokeAsync(RenderSettings); }, true);
                 Flag("Slow movement", p.Motion, x => p.Motion = x, true);
                 Flag("Pointer parallax", p.Parallax, x => p.Parallax = x);
-                Hint(track?.Art is { } image ? $"Decoded artwork  ·  {image.PixelWidth} × {image.PixelHeight} pixels. Fill crops the image to the window. Original keeps every edge visible." : "Waiting for a cover from your player. The record motif marks missing artwork."); break;
+                artStatus = Label(ArtInfo(), 14); artStatus.TextWrapping = TextWrapping.Wrap; artStatus.Margin = new(0, 10, 0, 20); page.Children.Add(artStatus);
+                Sub("OPTIONAL ONLINE ARTWORK");
+                Flag("Look up larger covers", p.OnlineArtwork, x =>
+                {
+                    p.OnlineArtwork = x && ConfirmWith(prefs, "Find high-resolution artwork?", "Send album, artist, title and duration to MusicBrainz using the app’s developer contact. Cover Art Archive and Internet Archive receive a release ID. Your session cover stays in place when uncertain.", "Enable");
+                    if (!p.OnlineArtwork) artwork.Clear();
+                    Dispatcher.InvokeAsync(RenderSettings);
+                });
+                ActionRow("Use the original Windows cover", () => { if (track != null) artwork.UseOriginal(track, ArtResult); });
+                if (p.OnlineArtwork) ActionRow("Check this cover again", () => { if (track != null && !Inactive) _ = artwork.Request(track, media.Duration, media.DecodeSize, true, ArtResult, true, media.Source); });
+                ActionRow("Clear artwork memory", () => { artwork.Clear(); if (track != null) artwork.UseOriginal(track, ArtResult); }); break;
             case "Music sources":
                 var names = new[] { "" }.Concat(media.Sources).ToArray();
-                Pick("Player", names.Select(x => x == "" ? "Automatic" : x).ToArray(), Array.IndexOf(names, p.Source), x => p.Source = names[x]);
+                Pick("Player", names.Select(x => x == "" ? "Automatic" : media.FriendlySource(x, true)).ToArray(), Array.IndexOf(names, p.Source), x => { p.Source = names[x]; SelectSource(); });
                 Hint("Windows supplies playback controls. If your selected app closes, RESONANCE follows the active session. Volume changes the selected Windows output."); break;
 
             case "Lyrics":
                 lyricPreview = new VerseView { Height = 164, Margin = new(0, 0, 0, 8), Background = Ink("#202126") }; lyricPreview.Reset(Sample()); page.Children.Add(lyricPreview);
                 Pick("Animation", styles, p.Style, x => p.Style = x);
+                Pick("Backdrop", ["Living Canvas", "Monochrome", "Album art", "Obsidian"], p.LyricBackdrop, x => p.LyricBackdrop = x);
                 Flag("Split with album", p.Split, x => p.Split = x);
                 Flag("Automatic lyrics", p.Online, x => p.Online = x);
                 Hint("When enabled, missing lyrics trigger a request to LRCLIB with title, artist, album and duration. Imported files take priority. Keep an offline copy only when permitted.");
                 Flag("Save permitted matches offline", p.SavePermitted, x =>
                 {
-                    p.SavePermitted = x && ConfirmWith(prefs, "Keep future matches?", "Only enable this for music whose lyrics you have permission to store. Up to 100 local copies share this computer’s lyric cache. Provider restrictions still apply.", "Enable");
+                    p.SavePermitted = x && ConfirmWith(prefs, "Keep future matches?", "Only enable this for music whose lyrics you have permission to store. Up to 100 provider copies are kept independently of your imports. Provider restrictions still apply.", "Enable");
                     Dispatcher.InvokeAsync(RenderSettings);
                 });
                 Range("Timing offset (s)", p.Offset, -30, 30, 0, x => p.Offset = x, .1);
                 Hint("Positive values advance the lyric. Karaoke only highlights words with supplied timestamps. The preview uses original test text.");
-                ActionRow("Clear saved lyrics", () => Confirm("Remove imported files and offline copies from RESONANCE?", () =>
+                ActionRow("Clear provider copies", () => Confirm("Remove saved provider copies and turn off automatic saving? Imported files will be kept.", () =>
                 {
-                    try { if (Directory.Exists(Preferences.Cache)) foreach (var f in Directory.GetFiles(Preferences.Cache, "*.lrc")) File.Delete(f); discovery.Clear(); Discover(); } catch { Hint("Could not clear every file."); }
+                    try { discovery.Clear(); p.SavePermitted = false; Save(); Lyrics.ClearCache(); Discover(); RenderSettings(); } catch { Hint("Could not clear every file."); }
                 })); break;
             case "Ambient lighting":
                 preview = new Edges { Height = 124, Background = Ink("#090A0D"), Margin = new(0, 2, 0, 14) }; page.Children.Add(preview);
@@ -185,9 +224,9 @@ public partial class Player
                 Flag("Hide over full screen", p.Suppress, x => p.Suppress = x, true);
                 Range("Intensity", p.Glow, 0, 1, .85, x => p.Glow = x);
                 Sub("FALLOFF");
-                Range("Luminous core", p.Core, 0, 6, 1.6, x => p.Core = x, .1);
-                Range("Near bloom", p.Bloom, 0, 40, 10, x => p.Bloom = x, 1);
-                Range("Ambient spread", p.Spread, 0, 120, 30, x => p.Spread = x, 1);
+                Range("Luminous core", p.Core, 0, 6, 1.35, x => p.Core = x, .1);
+                Range("Near bloom", p.Bloom, 0, 40, 8, x => p.Bloom = x, 1);
+                Range("Ambient spread", p.Spread, 0, 120, 24, x => p.Spread = x, 1);
                 Sub("MOVEMENT");
                 Range("Trail length", p.Trail, .02, .8, .19, x => p.Trail = x); Range("Speed", p.Speed, 0, 3, .9, x => p.Speed = x);
                 Flag("Counterclockwise", p.Reverse, x => p.Reverse = x);
@@ -202,7 +241,7 @@ public partial class Player
             case "Audio analysis":
                 var devices = Sound.Devices();
                 Pick("Output", devices.Values.ToArray(), Array.IndexOf(devices.Keys.ToArray(), p.Device), x => p.Device = devices.Keys.ElementAt(x));
-                Hint("Reactive effects analyze the entire output, including other apps. No audio is stored. Current status · " + sound.Status);
+                Hint("Reactive effects analyze the entire output, including other apps. No audio is stored. Current status · " + sound.Status + (sound.Format.Length > 0 ? " · " + sound.Format : ""));
                 Range("Attack (s)", p.Attack, .01, 1, .04, x => p.Attack = x);
                 Range("Release (s)", p.Release, .01, 3, .35, x => p.Release = x); break;
             case "Displays":
@@ -233,12 +272,13 @@ public partial class Player
                 break;
             case "Performance":
                 Pick("Rendering", ["Performance", "Balanced", "Quality"], p.Quality, x => p.Quality = x, 1);
-                Hint("Performance caps scene updates near 30 Hz. Balanced targets 60 Hz. Quality follows the compositor up to 240 Hz. Desktop light updates are capped near 60 Hz."); break;
+                Hint("Performance caps scene updates near 30 Hz. Balanced allows up to 72 updates per second. Quality follows the compositor up to 240 Hz. Desktop light updates are capped near 60 Hz."); break;
             case "Accessibility":
+                Flag("Reduce flashes", p.ReduceFlash, x => p.ReduceFlash = x);
                 Flag("Reduced motion", p.Reduce, x => p.Reduce = x, !SystemParameters.ClientAreaAnimation);
                 Hint("Starts with your Windows preference. Turn off for animated lyrics, artwork motion and reactive lighting. This switch affects RESONANCE only.");
                 Hint("Space     Play or pause\n←  →        Previous or next\nE              Change layout\nF11          Full screen\n1 – 4         Presentation modes\nG              Player lighting\nL               Lyrics\n,                Preferences\nEsc           Leave full screen or settings"); break;
-            default: Hint("RESONANCE    /    0.10.0\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB.\n\nLocal first. No telemetry or startup service."); break;
+            default: Hint("RESONANCE    /    0.11.0   ·   Symphony\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
         }
     }
 }

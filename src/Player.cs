@@ -63,6 +63,7 @@ public partial class Player : Window
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Contains("--portable")) Preferences.Root = Path.Combine(AppContext.BaseDirectory, "UserData");
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
 #if REVIEW
  reviewing=true;
@@ -73,24 +74,29 @@ public partial class Player : Window
     }
     public Player()
     {
-        InitializeComponent(); pulse.Tick += Frame;
+        InitializeComponent(); _ = VectorField.Ready;
+#if REVIEW
+        p=new Preferences();
+#else
         p = Preferences.Start();
+#endif
         (a, b) = Palette.From(null); targetA = a; targetB = b;
         accent.Color = a;
         Build();
         Loaded += async (_, _) =>
         {
             if (Height > SystemParameters.WorkArea.Height) { Height = SystemParameters.WorkArea.Height; Top = SystemParameters.WorkArea.Top; }
-            Layout(); CompositionTarget.Rendering += Frame;
+            Layout(); Schedule(true);
             SystemEvents.SessionSwitch += Session; SystemEvents.PowerModeChanged += Power;
             await Refresh();
 #if REVIEW
  if(reviewing){await Review();return;}
 #endif
-            if (!closing) poll.Start();
+            if (!Inactive) poll.Start();
         };
         poll.Tick += async (_, _) => await Refresh();
         SizeChanged += (_, _) => Layout();
+        StateChanged += (_, _) => { if (IsLoaded) Sync(); };
         PreviewMouseMove += (_, e) =>
         {
             var pt = e.GetPosition(this);
@@ -102,7 +108,7 @@ public partial class Player : Window
         PreviewKeyDown += Keys;
         Closing += (_, _) =>
         {
-            closing = true; AnimationClock(false); poll.Stop(); CompositionTarget.Rendering -= Frame;
+            closing = true; ++epoch; Schedule(false); poll.Stop(); media.Dispose(); StopArt();
             SystemEvents.SessionSwitch -= Session; SystemEvents.PowerModeChanged -= Power;
             discovery.Stop(); DropHalos(); sound.Dispose(); Save();
         };
@@ -133,22 +139,24 @@ public partial class Player : Window
     static void ShowEl(UIElement e, bool on) => e.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
     void UpdateTrack()
     {
-        var changed = track?.Key != media.Track?.Key;
+        var changed = track?.Key != media.Track?.Key || track?.Revision != media.Track?.Revision;
         track = media.Track;
         title.Text = string.IsNullOrWhiteSpace(track?.Title) ? track == null ? "Ready to listen" : "Untitled" : track.Title;
         artist.Text = string.IsNullOrWhiteSpace(track?.Artist) ? track == null ? "Start playback in a music app" : "Unknown artist" : track.Artist;
         album.Text = track?.Album ?? "";
         foreach (var t in new[] { title, artist, album }) t.ToolTip = t.Text;
-        if (changed) discovery.Stop();
-        SetArt(track?.Art); Layout(); Discover();
+        if (changed) { discovery.Stop(); StopArt(); }
+        provenance = "Windows session"; fromNetwork = false; SetArt(track?.Art); Layout(); Discover();
     }
     void Discover(bool force = false)
     {
         if (closing || locked || suspended) return;
-        _ = discovery.Request(track, media.Duration, p.Online, Receive, force);
+        _ = discovery.Request(track, media.Duration, p.Online, Receive, force, media.Source);
+        _ = artwork.Request(track, media.Duration, media.DecodeSize, p.OnlineArtwork, ArtResult, false, media.Source);
     }
     void Receive(LookupResult r)
     {
+        if (Inactive) return;
         if (p.Online && p.SavePermitted && r.Storable && r.Raw != null && track != null)
         {
             try { Lyrics.Store(track, r.Raw, media.Duration); r = r with { Storable = false, Status = "LRCLIB · saved" }; }
@@ -179,12 +187,12 @@ public partial class Player : Window
     void ImportLyrics()
     {
         if (track == null) { Notice("Select a music source first"); return; }
-        var dlg = new OpenFileDialog { Filter = "Lyrics|*.lrc;*.txt" }; var t = track;
+        var dlg = new OpenFileDialog { Filter = "Lyrics|*.lrc;*.txt" }; var t = track; var length = media.Duration;
         if (dlg.ShowDialog(this) != true) return;
         try
         {
             if (new FileInfo(dlg.FileName).Length > 262144) throw new FormatException();
-            Lyrics.Store(t, File.ReadAllText(dlg.FileName, new System.Text.UTF8Encoding(false, true)));
+            Lyrics.StoreImport(t, File.ReadAllText(dlg.FileName, new System.Text.UTF8Encoding(false, true)), length);
             if (track?.Key == t.Key) Discover(true);
         }
         catch { Notice("Choose a UTF-8 lyric file under 256 KB"); }
@@ -192,7 +200,11 @@ public partial class Player : Window
     async void Command(string action, double value = 0)
     {
         if (!(action switch { "prev" => prev, "next" => next, "seek" => (Control)seek, _ => play }).IsEnabled) return;
-        await media.Send(action, value); if (media.Error != "") Notice(media.Error); await Refresh();
+        if (Inactive) return; int captured = epoch; var sourceId = p.Source;
+        var error = await media.Send(action, value);
+        if (!CanFinish(captured) || p.Source != sourceId) return;
+        if (!string.IsNullOrEmpty(error)) Notice(error);
+        await Refresh();
     }
     void Save() { try { p.Save(Preferences.FileName); } catch { Notice("Settings could not be saved"); } }
     void ToggleLight() { p.Light = !p.Light; Apply(); if (p.Light && Reduce) Notice("Static light · Reduced motion is on in Accessibility"); }

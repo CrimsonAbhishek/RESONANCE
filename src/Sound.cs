@@ -1,53 +1,45 @@
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
-using NAudio.Dsp;
 
-class Analyzer
+// A shorter shared-mode render buffer reduces the default loopback poll interval.
+// Keep the stock WasapiLoopbackCapture as fallback for devices rejecting this size.
+sealed class FastLoopback(MMDevice endpoint) : WasapiCapture(endpoint, false, 24)
 {
-    const int N = 2048;
-    readonly float[] ring = new float[N];
-    readonly Complex[] bins = new Complex[N];
-    int count;
-    double baseline, lastBeat;
-    public volatile float Bass, Mid, High, Rms, Peak, Pulse;
-    public long Received;
-    public float Live => Environment.TickCount64 - System.Threading.Interlocked.Read(ref Received) < 350 ? 1 : 0;
-    public void Feed(float sample, int rate, Preferences p)
-    {
-        ring[count++] = float.IsFinite(sample) ? Math.Clamp(sample, -1, 1) : 0;
-        if (count < N) return; count = 0;
-        double power = 0, peak = 0;
-        for (int i = 0; i < N; i++)
-        {
-            var x = ring[i]; power += x * x; peak = Math.Max(peak, Math.Abs(x));
-            bins[i].X = (float)(x * FastFourierTransform.HannWindow(i, N)); bins[i].Y = 0;
-        }
-        FastFourierTransform.FFT(true, 11, bins);
-        double b = 0, m = 0, h = 0;
-        for (int i = 1; i < N / 2; i++)
-        {
-            double e = bins[i].X * bins[i].X + bins[i].Y * bins[i].Y;
-            int f = i * rate / N;
-            if (f < 220) b += e; else if (f < 3000) m += e; else h += e;
-        }
-        double dt = (double)N / rate;
-        float Smooth(float x, double y) => (float)(x + (y - x) * (1 - Math.Exp(-dt / (y > x ? p.Attack : p.Release))));
-        Bass = Smooth(Bass, Math.Min(1, Math.Sqrt(b) * 10)); Mid = Smooth(Mid, Math.Min(1, Math.Sqrt(m) * 13)); High = Smooth(High, Math.Min(1, Math.Sqrt(h) * 22));
-        Rms = (float)Math.Sqrt(power / N); Peak = (float)peak;
-        double energy = Rms + Math.Sqrt(b); lastBeat += dt;
-        if (energy > .012 && energy > baseline * 1.5 && lastBeat > .22) { Pulse = 1; lastBeat = 0; } else Pulse *= (float)Math.Exp(-dt / .23);
-        baseline += (energy - baseline) * .08;
-        System.Threading.Interlocked.Exchange(ref Received, Environment.TickCount64);
-    }
+    protected override AudioClientStreamFlags GetAudioClientStreamFlags()
+        => AudioClientStreamFlags.Loopback | base.GetAudioClientStreamFlags();
 }
-class Sound : IDisposable
+
+sealed class Sound : IDisposable
 {
-    public Analyzer Meter = new();
-    public string Status = "Off";
-    WasapiLoopbackCapture capture;
+    sealed record Dynamics(double Attack, double Release);
+    sealed class Stream(WasapiCapture input, AudioFormat format)
+    {
+        public readonly WasapiCapture Input = input;
+        public readonly Analyzer Meter = new();
+        public volatile bool Ended;
+        public volatile Dynamics Settings;
+        public void Data(object sender, WaveInEventArgs e)
+        {
+            if (Ended) return;
+            var d = Settings;
+            format.Process(e.Buffer.AsSpan(0, e.BytesRecorded), Meter, d.Attack, d.Release);
+        }
+        public void Stopped(object sender, StoppedEventArgs e)
+        {
+            if (!Ended && e.Exception != null) Diagnostic.Event("audio.capture.stopped", e.Exception);
+            Ended = true;
+        }
+    }
+
+    Stream stream;
     MMDevice device;
-    public string Id;
-    long nextCheck;
+    long nextCheck, retryAfter;
+    bool useDefaultBuffer;
+    public string Id { get; private set; }
+    public Analyzer Meter { get; private set; } = new();
+    public string Status { get; private set; } = "Off";
+    public string Format { get; private set; } = "";
+
     bool Changed()
     {
         if (Id != "" || Environment.TickCount64 < nextCheck) return false;
@@ -56,40 +48,137 @@ class Sound : IDisposable
         using var d = e.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
         return d.ID != device.ID;
     }
+
     public static Dictionary<string, string> Devices()
     {
         Dictionary<string, string> result = new() { { "", "Default output" } };
-        try { using var e = new MMDeviceEnumerator(); foreach (var d in e.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)) { using (d) result[d.ID] = d.FriendlyName; } } catch { }
+        try
+        {
+            using var e = new MMDeviceEnumerator();
+            foreach (var d in e.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
+                using (d) result[d.ID] = d.FriendlyName;
+        }
+        catch (Exception ex) { Diagnostic.Event("audio.outputs", ex); }
         return result;
     }
-    public float Volume { get { try { return device.AudioEndpointVolume.MasterVolumeLevelScalar; } catch { return -1; } } set { try { device.AudioEndpointVolume.MasterVolumeLevelScalar = value; } catch { } } }
+
+    // This is always endpoint master volume. No per-application mixer access.
+    public float Volume
+    {
+        get
+        {
+            try { return device?.AudioEndpointVolume.MasterVolumeLevelScalar ?? -1; }
+            catch (Exception ex) { Diagnostic.Event("audio.volume.read", ex); return -1; }
+        }
+        set
+        {
+            if (device == null || !float.IsFinite(value)) return;
+            try { device.AudioEndpointVolume.MasterVolumeLevelScalar = Math.Clamp(value, 0, 1); }
+            catch (Exception ex) { Diagnostic.Event("audio.volume.set", ex); }
+        }
+    }
+
     public void Sync(Preferences p, bool active)
     {
         try
         {
-            if (device == null || p.Device != Id || device.State != DeviceState.Active || Changed())
+            if (Id != p.Device)
             {
-                Dispose(); using var e = new MMDeviceEnumerator();
-                device = p.Device == "" ? e.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia) : e.GetDevice(p.Device); Id = p.Device;
+                Dispose();
+                Id = p.Device;
+                retryAfter = 0;
+                useDefaultBuffer = false;
+            }
+            if (device == null && Environment.TickCount64 < retryAfter) return;
+            if (device == null || device.State != DeviceState.Active || Changed())
+            {
+                Dispose();
+                using var e = new MMDeviceEnumerator();
+                device = p.Device.Length == 0 ? e.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia)
+                    : e.GetDevice(p.Device);
+                if (device.State != DeviceState.Active || device.DataFlow != DataFlow.Render)
+                    throw new InvalidOperationException("Select an active render endpoint.");
+                nextCheck = Environment.TickCount64 + 3000;
+                retryAfter = 0;
             }
             if (!active) { Stop(); return; }
-            if (capture != null) return;
-            capture = new WasapiLoopbackCapture(device);
-            var f = capture.WaveFormat; int size = f.BitsPerSample / 8;
-            if (size != 4 && size != 2) throw new NotSupportedException();
-            capture.DataAvailable += (_, e) =>
+            if (stream?.Ended == true)
             {
-                for (int i = 0; i + f.BlockAlign <= e.BytesRecorded; i += f.BlockAlign)
+                Stop();
+                useDefaultBuffer = true;
+                retryAfter = Environment.TickCount64 + 1500;
+                Status = "Output interrupted · retrying";
+            }
+            if (Environment.TickCount64 < retryAfter) return;
+            if (stream != null)
+            {
+                var current = stream.Settings;
+                if (current.Attack != p.Attack || current.Release != p.Release)
+                    stream.Settings = new(p.Attack, p.Release);
+                return;
+            }
+            if (!useDefaultBuffer)
+            {
+                try { Start(new FastLoopback(device), p); return; }
+                catch (Exception ex)
                 {
-                    float sum = 0;
-                    for (int j = i; j < i + f.BlockAlign; j += size) sum += size == 4 ? BitConverter.ToSingle(e.Buffer, j) : BitConverter.ToInt16(e.Buffer, j) / 32768f;
-                    Meter.Feed(sum / f.Channels, f.SampleRate, p);
+                    Diagnostic.Event("audio.shortBuffer", ex);
+                    Stop();
+                    useDefaultBuffer = true;
                 }
-            };
-            capture.StartRecording(); Status = "Listening to system output";
+            }
+            Start(new WasapiLoopbackCapture(device), p);
         }
-        catch { Dispose(); Status = "Output unavailable"; }
+        catch (Exception ex)
+        {
+            Diagnostic.Event("audio.output", ex);
+            Dispose();
+            retryAfter = Environment.TickCount64 + 3000;
+            Status = ex is NotSupportedException ? "Unsupported output format" : "Output unavailable · retrying";
+        }
     }
-    void Stop() { capture?.StopRecording(); capture?.Dispose(); capture = null; Status = "Off"; }
-    public void Dispose() { Stop(); device?.Dispose(); device = null; }
+
+    void Start(WasapiCapture input, Preferences p)
+    {
+        var wave = input.WaveFormat;
+        if (!AudioFormat.TryRead(wave, out var format))
+        {
+            input.Dispose();
+            throw new NotSupportedException();
+        }
+        var next = new Stream(input, format) { Settings = new(p.Attack, p.Release) };
+        stream = next;
+        input.DataAvailable += next.Data;
+        input.RecordingStopped += next.Stopped;
+        input.StartRecording();
+        Format = $"{format.Rate} Hz · {format.Channels} ch · {format.Width * 8}-bit {(format.Float ? "float" : "PCM")}";
+        Meter = next.Meter;
+        Status = "Listening to system output";
+    }
+
+    void Stop()
+    {
+        var old = stream;
+        stream = null;
+        Format = "";
+        Status = "Off";
+        if (old == null) return;
+        old.Ended = true;
+        old.Input.DataAvailable -= old.Data;
+        old.Input.RecordingStopped -= old.Stopped;
+        Meter = new();
+        try { old.Input.StopRecording(); }
+        catch (Exception ex) { Diagnostic.Event("audio.stop", ex); }
+        try { old.Input.Dispose(); }
+        catch (Exception ex) { Diagnostic.Event("audio.close", ex); }
+    }
+
+    public void Dispose()
+    {
+        Stop();
+        var old = device;
+        device = null;
+        try { old?.Dispose(); }
+        catch (Exception ex) { Diagnostic.Event("audio.endpoint.dispose", ex); }
+    }
 }

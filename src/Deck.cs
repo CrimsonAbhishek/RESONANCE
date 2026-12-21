@@ -56,7 +56,7 @@ public partial class Player
     }
     void SetSource()
     {
-        var name = media.Source.Split('!')[0].Replace(".exe", "", StringComparison.OrdinalIgnoreCase);
+        var name = media.FriendlySource(media.Source);
         sourceLabel.Text = name == "" ? "Source" : name;
         source.ToolTip = media.Error != "" ? media.Error : "Media source  ·  " + sourceLabel.Text;
     }
@@ -116,6 +116,9 @@ public partial class Player
         foreach (var btn in buttons) if (btn.Visibility == Visibility.Visible) Box(btn, i++ * 36, 0, 36, 36);
         double width = big ? Math.Min(w - 68, 870 * factor) : Math.Min(w - 32, 502), dh = big ? 82 * factor : 125;
         double inset = big ? Math.Max(24, h * .04) : 18;
+        bool plain = (!big && p.Presentation == 0 && !Theatre && !ambient) || signature;
+        capsule.Background = plain ? Brushes.Transparent : Glass(192);
+        capsule.BorderThickness = plain ? new Thickness(0) : new Thickness(1);
         Box(controls, (w - width) / 2, h - inset - dh, width, dh);
         capsule.CornerRadius = new(big ? dh * .5 : 34);
         double size = big ? 58 * factor : 53, center = big ? 111 * factor : width * .5 - 1, cy = big ? dh * .5 - 1 : 78;
@@ -130,7 +133,7 @@ public partial class Player
         Box(timeline, tx, ty, tl, 36);
         double clockSpace = big ? 51 * factor : 38;
         elapsed.FontSize = total.FontSize = big ? 12 * factor : 11;
-        Box(elapsed, 0, 17 - elapsed.FontSize * .62, clockSpace, 23); Box(total, tl - clockSpace, 17 - total.FontSize * .62, clockSpace, 23); Box(seek, clockSpace, 4, Math.Max(20, tl - clockSpace * 2), 28);
+        Box(elapsed, 0, 3, clockSpace, 30); Box(total, tl - clockSpace, 3, clockSpace, 30); Box(seek, clockSpace, 4, Math.Max(20, tl - clockSpace * 2), 28);
         ShowEl(source, !small); ShowEl(lyrics, big || !thin);
         if (big)
         {
@@ -149,15 +152,36 @@ public partial class Player
             Box(lyrics, width - 90, cy - 18, 36, 36); Box(lighting, width - 52, cy - 18, 36, 36);
         }
         if (big) ShowEl(sourceLabel, true);
-        if (small) { ShowEl(source, true); ShowEl(sourceLabel, false); Box(source, width - 193 * factor, cy - 18, 42, 36); Box(timeline, tx - 8, ty, tl - 46, 36); Box(total, tl - clockSpace - 46, 17 - total.FontSize * .62, clockSpace, 23); seek.Width = Math.Max(30, tl - clockSpace * 2 - 46); }
+        if (small) { ShowEl(source, true); ShowEl(sourceLabel, false); Box(source, width - 193 * factor, cy - 18, 42, 36); Box(timeline, tx - 8, ty, tl - 46, 36); Box(total, tl - clockSpace - 46, 3, clockSpace, 30); seek.Width = Math.Max(30, tl - clockSpace * 2 - 46); }
         foreach (var btn in new[] { lyrics, soundButton, lighting }) btn.Content = Glyph(btn == lyrics ? "lyric" : btn == lighting ? "light" : "vol", 20 * factor);
         Box(fit, w >= 1060 ? w * .5 + 158 : w - 153, w >= 1060 ? 21 : big ? 61 : 59, 132, 34); fit.Background = Glass(193);
         return dh + inset + 6;
     }
+    void PlaceSignature(double x, double y, double width, double scale)
+    {
+        Box(controls, x - 3, y, width + 6, 155 * scale);
+        Box(timeline, 0, 0, width, 52);
+        Box(seek, 0, 0, width, 24);
+        elapsed.FontSize = total.FontSize = 12 * scale + 2;
+        Box(elapsed, 2, 20, 80, 31); Box(total, width - 80, 20, 80, 31);
+        double size = Math.Min(width * .164, 65 * scale), cy = 49 + size * .72;
+        double gap = Math.Min(width * .145, size * .83);
+        Box(play, gap, cy - size * .5, size, size);
+        PlaybackIcon(media.Playing, size * .43);
+        Box(prev, 0, cy - 21, 40, 42); Box(next, gap * 2 + size - 36, cy - 21, 40, 42);
+        double edge = width - 5, btn = Math.Min(42, width * .10);
+        Box(lighting, edge - btn, cy - 21, btn, 42); Box(lyrics, edge - 2 * btn, cy - 21, btn, 42); Box(soundButton, edge - 3 * btn, cy - 21, btn, 42);
+        ShowEl(sourceLabel, width > 420); double sourceWidth = width > 420 ? 102 : 43;
+        Box(source, edge - 3 * btn - sourceWidth - 4, cy - 19, sourceWidth, 38);
+    }
+    void SelectSource()
+    {
+        media.Select(p.Source); discovery.Stop(); StopArt(); Save(); _ = Refresh();
+    }
     void Sources()
     {
         var ids = new[] { "" }.Concat(media.Sources).ToArray();
-        Menu(source, ids.Select(x => x == "" ? "Automatic" : x).ToArray(), Array.IndexOf(ids, p.Source), i => { p.Source = ids[i]; Save(); _ = Refresh(); });
+        Menu(source, ids.Select(x => x == "" ? "Automatic" : media.FriendlySource(x, true)).ToArray(), Array.IndexOf(ids, p.Source), i => { p.Source = ids[i]; SelectSource(); });
     }
     void Fly(FrameworkElement target, FrameworkElement child, PlacementMode where)
     {
@@ -183,7 +207,7 @@ public partial class Player
     {
         if (volume.Parent is System.Windows.Controls.Panel old) old.Children.Remove(volume);
         volume.Width = 158; var stack = new StackPanel { Margin = new(10) };
-        stack.Children.Add(Label("System output", 13, true)); stack.Children.Add(volume);
+        stack.Children.Add(Label("Windows output", 13, true)); stack.Children.Add(volume);
         Fly(soundButton, stack, PlacementMode.Top);
     }
 }

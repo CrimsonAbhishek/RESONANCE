@@ -5,6 +5,8 @@ public partial class Player {
  [DllImport("user32")]static extern IntPtr WindowFromPoint(System.Drawing.Point p);
  [DllImport("user32")]static extern IntPtr GetForegroundWindow();
  static bool reviewing;
+ Action frameObserved;
+ bool compareRate;
  void Check(string what,bool ok){
  File.AppendAllText("report.txt",(ok?"PASS ":"FAIL ")+what+"\n");
  if(!ok)throw new Exception(what);
@@ -27,8 +29,9 @@ public partial class Player {
  var mode=Environment.GetEnvironmentVariable("RESONANCE_RUN")??"visual";
  Log($"WPF tier {RenderCapability.Tier>>16}, monitors {Screen.AllScreens.Length}");
  await media.Poll("Spotify.exe");Log($"Windows sessions {media.Sources.Length}, Spotify={media.Source.Contains("Spotify")}, native decode={media.Track?.Art?.PixelWidth}x{media.Track?.Art?.PixelHeight}");
+ if(mode=="publisher"){await PublishStudy();return;}
  if(mode=="transport"){await DemoTransport();return;}
- if(mode=="tests"){await Regression();Log("PASS tests complete");return;}
+ if(mode=="tests"){await Regression();await SymphonyChecks();Log("PASS tests complete");return;}
  if(mode=="visual"&&media.Source.Contains("Spotify")&&media.Track?.Art!=null&&(media.Track.Artist=="Tame Impala"||media.Track.Title=="Notion")){
  p.Source=media.Source;await Refresh();await Task.Delay(850);Shot(root,"Session");p.Online=true;Discover(true);for(int i=0;i<150&&result.Status.StartsWith("Searching");i++)await Task.Delay(120);Log($"Spotify active · {result.Status} · lines={result.Lines.Length} · timed={result.Lines.Count(x=>!double.IsNaN(x.At))}");p.Online=false;discovery.Clear();
  }
@@ -39,16 +42,17 @@ public partial class Player {
  if(track?.Artist=="Tame Impala"&&track.Art!=null){
  if(track.Title=="Loser")loser=track;if(track.Title=="One More Hour")slow=track;
  }
- media=new Media();sourceLabel.Text="Session";play.IsEnabled=prev.IsEnabled=next.IsEnabled=seek.IsEnabled=true;
+ p.Source="";media.Dispose();media=new Media();sourceLabel.Text="Session";play.IsEnabled=prev.IsEnabled=next.IsEnabled=seek.IsEnabled=true;
  void Set(Track t,double duration,double pos){
  media.Track=t;media.Duration=duration;media.Position=position=pos;media.Playing=false;
  positionAt=Now;seek.Maximum=duration;seek.Opacity=1;total.Text=TimeText(duration);PlaybackIcon(false,iconScale);UpdateTrack();Wake();
  }
- Set(slow,432.56,86);await Task.Delay(820);
+ Set(slow,432.56,86);await Task.Delay(1320);
+ if(mode=="gallery"){await Gallery(slow,loser);return;}
  if(mode=="soak"){await Soak(slow,loser);return;}
  if(mode=="performance"){await Profile();return;}
  if(mode=="record"){await Videos(slow,loser);return;}
- Shot(root,"01-Compact");Switch();await Task.Delay(720);Shot(root,"02-Floating");
+ Shot(root,"01-Compact");Switch();await Task.Delay(720);Shot(root,"02-Floating");await Task.Delay(380);Shot(root,"02-Flow");
  Present(1);await Task.Delay(810);Shot(root,"03-Cinema");
  p.Fill=false;Layout();await Task.Delay(480);Shot(root,"04-Preserved");
  p.Fill=true;Layout();p.Light=true;Sync();await Task.Delay(450);Shot(root,"05-Perimeter");
@@ -65,14 +69,18 @@ public partial class Player {
  Log($"Loser · {result.Status} · {result.Lines.Length} lines");
  p.Online=false;discovery.Stop();
  }
- Set(loser,223,34);p.MonoAccent=false;Present(1);await Task.Delay(720);Shot(root,"07-Mono");
+ Set(loser,223,34);p.MonoAccent=false;Present(1);await Task.Delay(720);Shot(root,"07-Mono");Present(0);await Task.Delay(1150);Shot(root,"Canvas-Mono");
  Set(slow,432.56,86);Present(2);
  var v=Study();
- for(int i=0;i<10;i++){
+ for(int i=0;i<11;i++){
  p.Style=i;SetLyrics(v);position=i==1?3.18:2.35;Wake();await Task.Delay(i==0?700:130);Shot(root,$"Type-{i+1:D2}");
  }
- p.Split=true;Layout();await Task.Delay(220);Shot(root,"08-Split");
- p.Split=false;p.Reduce=true;p.Style=1;SetLyrics(v);Layout();await Task.Delay(210);Shot(root,"09-Reduced");
+ var study=Lyrics.Parse("[00:00]The streetlights flicker\n[00:02]Hold the last light, before it disappears\n[00:06]Dawn is on its way");
+ for(int i=0;i<11;i++){p.Style=i;SetLyrics(study);position=2.74;Wake();await Task.Delay(120);Shot(root,$"Phrase-{i+1:D2}");}
+ p.Style=0;p.Split=true;Layout();await Task.Delay(230);Shot(root,"08-Split");
+ p.Split=false;p.LyricBackdrop=1;Layout();await Task.Delay(1200);Shot(root,"Canvas-Silver");
+ p.LyricBackdrop=2;Layout();await Task.Delay(300);Shot(root,"Canvas-Image");
+ p.LyricBackdrop=0;Layout();p.Reduce=true;p.Style=1;SetLyrics(v);Layout();await Task.Delay(210);Shot(root,"09-Reduced");
  SetLyrics(Lyrics.Parse("[00:01]"+string.Concat(Enumerable.Repeat("Morning lumière नमस्ते 日本語 · ",19))));await Task.Delay(230);Shot(root,"10-Unicode");
  p.Reduce=false;Present(0);
  Set(new("A very long title that crosses the line and needs space to breathe while the music plays","Studio test","Missing cover",null),234,16);await Task.Delay(720);Shot(root,"11-Long-title");
@@ -80,7 +88,7 @@ public partial class Player {
  var img=BitmapSource.Create(64,64,96,96,PixelFormats.Gray8,null,Enumerable.Repeat(color,4096).ToArray(),64);
  Set(new("Exposure study","Studio test","Neutral field",img),123,26);await Task.Delay(700);Shot(root,"Exposure-"+color,1.25);
  }
- Set(slow,432.56,85);p.Light=false;Apply();await Task.Delay(730);
+ Set(slow,432.56,85);p.Light=false;Apply();await Task.Delay(1150);
  section="Ambient lighting";await SettingsShots();
  Activate();Topmost=true;p.Light=false;p.Mode=1;p.Trail=.25;p.Suppress=false;p.Desktop=true;Sync();await Task.Delay(720);
  var halo=halos.First();Shot(halo.Edges,"Desktop-alpha");
@@ -99,7 +107,7 @@ public partial class Player {
  Topmost=false;p.Light=true;p.Desktop=false;Sync();p.Mode=8;Sync();await Task.Delay(300);
  using(var output=new WasapiOut()){
  var signal=new SignalGenerator(48000,2){Gain=.013,Frequency=110,Type=SignalGeneratorType.Sin};output.Init(signal);output.Play();await Task.Delay(450);
- Log($"Reactive loopback live={sound.Meter.Live} RMS={sound.Meter.Rms:F5}");Shot(root,"13-Reactive");output.Stop();
+ Log($"Reactive loopback {sound.Format} live={sound.Meter.Live} RMS={sound.Meter.Rms:F5}");Shot(root,"13-Reactive");output.Stop();
  }
  p.Mode=0;p.Light=false;Sync();Ambient(true);await Task.Delay(670);Shot(root,"14-Ambient");p.AmbientLyrics=true;Layout();SetLyrics(v);position=3;await Task.Delay(350);Shot(root,"15-Ambient-lyrics");
  Ambient(false);Log("PASS visual complete");
@@ -167,11 +175,11 @@ public partial class Player {
  using(var doc=System.Text.Json.JsonDocument.Parse("{\"artistName\":\"artist\",\"trackName\":\"First!\",\"duration\":60,\"albumName\":\"Album\"}")){
  Check("normalization and version mismatch",LrcLib.Score(doc.RootElement,t,60)>90&&LrcLib.Score(doc.RootElement,t,73)<0);
  }
- p.Save(Preferences.FileName);Check("preferences persisted",Preferences.Read(Preferences.FileName).Core==1.6);
+ p.Save(Preferences.FileName);Check("preferences persisted",Preferences.Read(Preferences.FileName).Core==1.35);
  File.WriteAllText("legacy.json","{\"Thickness\":95,\"Light\":true,\"Desktop\":true,\"Mode\":7}");
  var m=Preferences.Read("legacy.json");Check("0.9 settings migration",m.Mode==8&&m.Desktop&&!m.Light&&m.Core<2);
  File.WriteAllText("invalid.json","{\"Core\":300}");try{Preferences.Read("invalid.json");Check("invalid",false);}catch(FormatException){Check("invalid settings rejected",true);}
- p.Save(Preferences.FileName);File.WriteAllText(Preferences.FileName,"{");Check("backup restored",Preferences.Start().Core==1.6);
+ p.Save(Preferences.FileName);File.WriteAllText(Preferences.FileName,"{");Check("backup restored",Preferences.Start().Core==1.35);
  var area=new System.Drawing.Rectangle(-1440,-180,1440,2560);
  Check("portrait negative coordinates, maximized and borderless",Native.Covers(area,area,false,false)&&!Native.Covers(area,area,true,true)&&!Native.Covers(new(-1440,0,1370,2100),area,false,false));
  var meter=new Analyzer();var sw=Stopwatch.StartNew();
@@ -207,19 +215,20 @@ public partial class Player {
  }
  async Task End(Process v){await v.WaitForExitAsync();if(v.ExitCode!=0)throw new Exception("Video error");}
  async Task Videos(Track first,Track second){
- Switch();p.Light=true;media.Playing=true;positionAt=Now;PlaybackIcon(true,iconScale);Sync();
+ Switch();Topmost=true;p.Light=true;media.Playing=true;positionAt=Now;PlaybackIcon(true,iconScale);Sync();
  await Task.Delay(800);var video=await Record("01-Player",13);
  await Task.Delay(1680);Present(1);await Task.Delay(2400);
  p.Fill=false;Layout();await Task.Delay(2000);p.Fill=true;Layout();Wake();
  await Task.Delay(1000);media.Track=second;media.Duration=223;total.Text=TimeText(223);seek.Maximum=223;position=28;positionAt=Now;UpdateTrack();
  await Task.Delay(2600);media.Track=first;media.Duration=432.56;total.Text=TimeText(432.56);seek.Maximum=432.56;positionAt=Now;position=80;UpdateTrack();Wake();await End(video);
  Present(2);var lines=Study();position=0;positionAt=Now;SetLyrics(lines);await Task.Delay(500);
- video=await Record("02-Theatre",26);
- for(int i=0;i<10;i++){
- p.Style=i;position=1.72;positionAt=Now;SetLyrics(lines);await Task.Delay(2540);
+ video=await Record("02-Theatre",40);
+ for(int i=0;i<11;i++){
+ p.Style=i;position=1.4;positionAt=Now;SetLyrics(lines);await Task.Delay(3540);
  }
  await End(video);
  Present(0);p.Mode=0;p.Light=true;position=86;positionAt=Now;Sync();await Task.Delay(720);
+ sound.Sync(p,false);
  var beat=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(43)};
  beat.Tick+=(_,_)=>{
  double time=Now;
@@ -235,17 +244,20 @@ public partial class Player {
  p.Mode=6;p.Trail=.38;p.Light=false;p.Desktop=true;p.Suppress=false;Sync();
  await Task.Delay(450);var halo=halos.First();
  video=await Record("04-Meteor",7,halo);await End(video);
- p.Desktop=false;p.Mode=0;Sync();Ambient(true);await Task.Delay(240);video=await Record("05-Ambient",7);await End(video);
- Log("Ambient remained active="+ambient);Ambient(false);Log("PASS record");
+ p.Desktop=false;p.Mode=0;p.AmbientLyrics=true;p.Style=2;Sync();Ambient(true);SetLyrics(lines);positionAt=Now;position=0;await Task.Delay(240);video=await Record("05-Ambient",9);await End(video);
+ Log("Ambient remained active="+ambient);Ambient(false);Present(0);await Task.Delay(650);
+ video=await Record("08-Living-Canvas",20);await Task.Delay(10000);
+ media.Track=second;media.Duration=223;total.Text=TimeText(223);seek.Maximum=223;position=48;positionAt=Now;UpdateTrack();Wake();await Task.Delay(5400);
+ media.Track=first;media.Duration=432.56;total.Text=TimeText(432.56);seek.Maximum=432.56;positionAt=Now;position=128;UpdateTrack();Wake();await End(video);Log("PASS record");
  }
  async Task Soak(Track first,Track second){
  var proc=Process.GetCurrentProcess();
  Switch();p.Light=true;media.Playing=true;Sync();
  for(int i=0;i<=120;i++){
  if(i%10==0){
- proc.Refresh();Log($"{i} cycles · handles {proc.HandleCount} · working {proc.WorkingSet64/1048576} MiB · managed {GC.GetTotalMemory(false)/1048576} MiB · overlays {halos.Count}");
+ proc.Refresh();Log($"{i} cycles · handles {proc.HandleCount} · private {proc.PrivateMemorySize64/1048576} MiB · working {proc.WorkingSet64/1048576} MiB · managed {GC.GetTotalMemory(false)/1048576} MiB · overlays {halos.Count}");
  }
- p.Mode=i%9;p.Style=i%10;p.Desktop=i%12>=6;p.Light=!p.Desktop;
+ p.Mode=i%9;p.Style=i%11;p.Desktop=i%12>=6;p.Light=!p.Desktop;
  media.Track=i%2==0?first:second;UpdateTrack();Present(i%3);
  if(p.Lyrics){SetLyrics(Study());positionAt=Now;position=1.7;}
  await Task.Delay(1000);
@@ -255,19 +267,25 @@ public partial class Player {
  async Task Profile(){
  var process=Process.GetCurrentProcess();
  async Task SampleFrames(string name,int ms){
- await Task.Delay(900);var spans=new List<double>(2000);var last=Now;
+ await Task.Delay(900);var spans=new List<double>(2000);var acceptedIntervals=new List<double>(1000);var last=Now;var acted=Now;
+        frameObserved=()=>{acceptedIntervals.Add((Now-acted)*1000);acted=Now;};
  void FrameTime(object s,EventArgs e){var time=Now;spans.Add((time-last)*1000);last=time;}
- var begin=Now;var cpu=process.TotalProcessorTime;long memory=GC.GetAllocatedBytesForCurrentThread();
+ var timing=Dwm();long input=inputs,applied=updates;int gc=GC.CollectionCount(0);var begin=Now;var cpu=process.TotalProcessorTime;long memory=GC.GetAllocatedBytesForCurrentThread();
  CompositionTarget.Rendering+=FrameTime;
  await Task.Delay(ms);
  CompositionTarget.Rendering-=FrameTime;
- process.Refresh();double interval=Now-begin;spans.Sort();
+        frameObserved=null;acceptedIntervals.Sort();
+        if(spans.Count==0||acceptedIntervals.Count==0)throw new InvalidOperationException("No frames observed");
+        Log($"Accepted intervals p50={acceptedIntervals[acceptedIntervals.Count/2]:F2} p95={acceptedIntervals[(int)(acceptedIntervals.Count*.95)]:F2} ms");
+ process.Refresh();double interval=Now-begin;spans.Sort();var end=Dwm();
  Log($"{name} {ActualWidth:F0}x{ActualHeight:F0} {spans.Count} callbacks p50={spans[spans.Count/2]:F2} p95={spans[(int)(spans.Count*.95)]:F2} p99={spans[(int)(spans.Count*.99)]:F2}ms CPU={(process.TotalProcessorTime-cpu).TotalSeconds/interval*100/Environment.ProcessorCount:F2}% working={process.WorkingSet64/1048576}MiB dispatcher-alloc={(GC.GetAllocatedBytesForCurrentThread()-memory)/1024/interval:F0}KiB/s");
+ Log($"  render inputs={inputs-input}, accepted={updates-applied}, gen0={GC.CollectionCount(0)-gc}, desktop DWM frames={end.frame-timing.frame}, refreshes={end.refresh-timing.refresh}, late={end.late-timing.late}, rate={end.rate}/{end.denominator}");
  }
- await SampleFrames("Compact paused",3200);
+ Topmost=true;Activate();await SampleFrames("Compact paused",3200);
  media.Playing=true;positionAt=Now;
- Switch();p.Desktop=true;p.Mode=0;Sync();await SampleFrames("Desktop overlay",5200);
- p.Desktop=false;p.Light=true;Sync();ToggleFull();Present(1);
+ Switch();Sync();if(Environment.GetEnvironmentVariable("RESONANCE_COMPARE_CLOCKS")=="1"){Atmosphere(false);compareRate=true;try{await CompareClocks(SampleFrames);}finally{compareRate=false;Sync();}}
+ await SampleFrames("Signature balanced",4800);p.Quality=2;Sync();await SampleFrames("Signature quality",3500);p.Quality=1;Sync();p.Desktop=true;p.Mode=0;p.Suppress=false;Sync();Log($"Overlay count {halos.Count}");await SampleFrames("Desktop overlay",5200);
+ p.Desktop=false;p.Light=true;Sync();ToggleFull();Present(0);await SampleFrames("Full living canvas",4500);Present(1);
  await SampleFrames("Live cinema + Aurora",6500);
  Present(2);SetLyrics(Study());positionAt=Now;position=0;p.Style=7;
  await SampleFrames("Live theatre",4700);

@@ -7,3 +7,5 @@ releases/
 REVIEW_PACKAGE/
 *.user
 *REVIEW*.zip.sha256
+
+RESONANCE-*-source.zip*

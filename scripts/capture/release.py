@@ -1,6 +1,6 @@
 # Run in an empty review directory with FFmpeg on PATH. Only the app HWND is read.
 from live import *
-app=sp.Popen([str(pathlib.Path(sys.argv[1]).resolve())])
+app=sp.Popen([str(pathlib.Path(sys.argv[1]).resolve()),"--portable"])
 try:
  time.sleep(3);h=window(app.pid)
  if not h:raise RuntimeError('No release window')

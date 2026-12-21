@@ -20,7 +20,7 @@ float4 main(float2 uv : TEXCOORD) : COLOR {
     float vertical=xy.x>0?right:2*halfLength-q.y*size.y;
     float t=(v.y>=v.x?horizontal:vertical)/ (2*halfLength);
     float mask=(edge.y<=edge.x?(xy.y<0?enabled.x:enabled.z):(xy.x>0?enabled.y:enabled.w));
-    float4 c=tex2D(ribbon,float2(t,.5));
+    float4 c=tex2D(ribbon,float2((t*511+.5)/512,.5));
     float core=saturate(widths.x+.5-d);
     float z=max(0,d-widths.x);
     float bloom=widths.y/(widths.y+z*2+.001);

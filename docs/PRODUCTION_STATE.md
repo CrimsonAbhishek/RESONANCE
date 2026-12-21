@@ -1,14 +1,17 @@
-# Handoff  /  18 December 2026
+# Production state · Symphony 0.11.0
 
-0.10.0 is an owner-review release candidate. The preserved starting commit is b85d61f, tagged checkpoint-0.9.0-before-renaissance. Previous binaries remain at releases/RESONANCE and releases/RESONANCE-0.9.0-win-x64.zip. The revised executable is D:\AURA\releases\RESONANCE-0.10.0\RESONANCE.exe. See the matching win-x64 ZIP, SHA-256 sidecar and private RESONANCE_0.10.0_REVIEW.zip at the project root.
+Local release candidate for owner review. The production binary is **D:\AURA\releases\RESONANCE-0.11.0\RESONANCE.exe**. The portable ZIP is beside the versioned release directory. The separate source and private review ZIPs sit at the project root. Unpack the review and open OPEN_REVIEW.html.
 
-## Implemented
+## Delivered
 
-The new media and presentation code retains the platform foundation, replaces the previous expanded view and gradient strips, adds automatic opt-in lookup and updates all settings pages. Test builds explicitly separate private session checks, controlled fixtures and developer recordings. The local build property is in ignored .tools/Provider.props. No owner identifier is committed. Validate metadata delivery after replacing it with a real public project URL in a future authorized release.
+- A retained WPF player with responsive Signature and optional centred layouts, Cinema, ambient clock and split or standalone lyrics. Native timing drives a procedural album-derived scene with independent flash reduction.
+- Eleven deterministic lyric treatments with word-cue validation, offline reading and controlled transitions. Local imports have a separate store. Opt-in LRCLIB requests were exercised on the two requested tracks.
+- Optional high-resolution artwork pipeline with session fallback, explicit retry and original selection. Matching, host separation and rejection were tested with injected data. Live service availability is a release limitation.
+- Source-bound media coordination, clock correction, validated audio format and FFT updates, display restoration, thin lighting, state migration, diagnostics and accessibility checks.
+- Versioned packaging, an isolated Windows test publisher, native PNGs, silent recordings and a before/after index. Earlier release hashes are unchanged.
 
-## Resume here
+## Owner evaluation and follow-up
 
-- Read TEST_REPORT.md and open the local review index. Compare the same mode pairs before changing layouts. Ask the owner for visual feedback on the running application only when needed.
-- Reproduce the tail intervals on a dedicated 60 Hz display and the existing high-refresh output with ETW present tracing. Isolate transparent composition, timer wakeups, texture uploads and cover motion. Evaluate a separate native composition surface if presentation traces warrant it.
-- Exercise negative-coordinate and mixed-DPI physical displays, real disconnect and reconnect, lock, sleep and resume with the owner available. Run an overnight memory and handle test. Test a screen reader, alternate Windows versions and representative source applications.
-- Keep review outputs private. No network publication or signing was done. Check permissions, code signing options and current dependencies before any public distribution.
+Review the actual app with the owner's usual music player using E, 1–4, F11 and comma. Default provider consent is off for a new profile. Read TEST_REPORT and KNOWN_LIMITATIONS before making compatibility claims. Next engineering priorities are a live high-resolution release match when MusicBrainz responds normally, overlay frame delivery, physical multi-display and power-cycle tests, longer churn and assistive technology review. Keep this candidate private. No remote repository or publication was created.
+
+The source archive reproduces the project without service identifiers. Checkpoint checkpoint-0.10.0-before-symphony is the baseline. The earlier release folders were neither replaced nor used as build destinations. Raw working evidence is isolated in artifacts/s11. The review excludes downloaded lyrics, personal profile data and intermediate files.

@@ -1,3 +1,12 @@
+# 0.11.0 · Symphony · Windows x64 release candidate
+
+- Living Canvas combines a domain-warped shader, album-derived pigments, controlled audio response, independent flash reduction and a responsive signature player.
+- Lyric Theatre adds a measured scene planner, mixed-script shaping, reversible real word cues, 11 treatments including Dimensional and a scrolling fallback.
+- Optional MusicBrainz and Cover Art Archive discovery has separate consent. Incorrect or unavailable results leave original session art in place. Cover art stays in memory.
+- Seven looks, 13 preference pages, clock positioning, type and art scale, backdrop selection and a local diagnostics summary.
+- Session-bound command ordering, monotonic timeline interpolation, source expiry and lifecycle guards. Revised WASAPI format handling and overlapping spectral analysis.
+- Versioned and backed-up preferences, explicit portable profile support, protected user imports and a bounded provider cache. Refer to KNOWN_LIMITATIONS for outstanding hardware, service and frame pacing checks.
+
 # 0.10.0 · Renaissance · Windows x64 preview · 18 December 2026
 
 - Four presentation modes, a centered floating deck, scalable vector transport and full-cover or cropped artwork.

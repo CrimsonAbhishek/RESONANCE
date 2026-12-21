@@ -1,34 +1,40 @@
-# Design system  /  Renaissance
+# Symphony · Visual and motion system
 
-## Composition
-The cover anchors Floating Album in both compact and wide layouts. The byline stays attached to the title. The deck occupies its own lower region. Album Cinema uses a central proportional crop and local top and bottom gradients. Show original brings the complete image over a diffused field. Lyric Theatre gives text the available width and optionally reserves artwork space on wide screens. Ambient Cinema places a light clock and date above metadata or lyrics.
+The sharp sleeve, title and transport form a single reading path. Keep the background moving slowly enough for the type to remain the strongest stationary element. Editorial uses a shift from heavy sans to book italic. Dimensional uses an advancing foreground with translucent echoes. Minimal Cinema gives one line the full frame.
 
-## Tokens
-| Role | Implementation |
+## Geometry and tokens
+
+| Role | Guidance |
 | --- | --- |
-| Base | #101113 player, #15161A preferences vicinity, #202126 popover, #25262A control surface |
-| Type | #FAF8F3 main, #B7B6B7 secondary, #D7D6D8 time, album highlight mixed toward white |
-| Typography | Segoe UI Variable Display and Text with Segoe UI fallback, light numerals, Georgia or Cambria for editorial contrast |
-| Scale | 11 brand, 12 time and source, 13–16 controls, 26 compact title, up to 72 cinema title before user scaling |
-| Space | 4, 8, 12, 16, 24, 32 DIP rhythm. Wide threshold 770 × 490. Thin deck below 410 DIP |
-| Shapes | 12–14 DIP cover radius, 16 DIP popovers, half-height transport capsule, one-pixel hairlines |
-| Depth | Diffuse sampled art, translucent deck, localized scrim, minimal text and cover shadows |
-| Light | Default 1.6 DIP core, 10 bloom, 30 spread, 0.85 intensity. Monochrome strength reduced unless accent is requested |
-| Motion | Cubic ease-out. Controls return in 150–160 ms and hide in 380 ms after 3.6 s idle. Cover 480–620 ms, palette 650 ms. Artwork zoom 1–1.03 |
-| Input | Original vector playback paths. Visual hover, pressed, keyboard focus and disabled states. Accessible names, configurable motion and Tab reveal |
+| Canvas | Obsidian #101113 and #15161A, raised graphite #25262A, off-white #FAF8F3, secondary #B7B6B7. Palette-derived accents are blended toward white for controls. |
+| Type | Segoe UI Variable Display and Text with Segoe UI fallback. Bahnschrift for condensed impact. Georgia or Cambria for editorial and film titles. Native shaped fallback for other writing systems. |
+| Scale | 4, 8, 12, 16, 24, 36 and 48 DIP spacing rhythm. Utility targets start near 36 DIP. Main transport grows with the composition. Cover corners 11–12 DIP. Flyouts 16 DIP. |
+| Hierarchy | Compact centres art, title, source line and timeline. At 896 × 525 DIP or above Signature places the sleeve around 29% width and aligns type and deck around 57%. The appearance setting restores a centred layout. Below 950 DIP use the screen menu in place of tabs. |
+| Interaction | Dark templates, light hover and pressed surfaces, visible focus outlines, disabled controls and named icon buttons. Tab wakes controls. Pointer inactivity dims the signature deck and hides secondary actions in immersive scenes. |
+| Depth | Cover shadow radius 34 DIP and 13 DIP offset. Local gradient contrast near the top and foot. No bitmap stretching. A concentric vinyl mark signals absent artwork. |
 
-## Lyric choreography
-| Style | Arrangement and motion |
+## Living Canvas
+
+Sample authentic artwork into perceptual Oklab clusters, selecting a strong pigment, secondary contrast, shadows, highlights and luminance. Use the palette to colour warped folds across a moving field. Static fine grain helps break banding. The shot remains neutral for monochrome albums unless an accent or custom palette is chosen. A 630 ms cover fade overlaps a 940 ms smooth palette change. Base fluid motion continues quietly on pause. Independently smoothed bass affects warp, midrange affects shape and position, treble adds a small lift, and onsets feed bloom. Reduce flashes attenuates reactive accents. Reduced motion holds the field and disables moving light, parallax, sweeping text and drifting clock.
+
+The perimeter starts at a 1.35 DIP luminous core with independently adjustable bloom of 8 and spread of 24. Keep the centre transparent. The travelling highlight, meteor, spectrum, breathing, custom gradient, Aurora, beat and hybrid looks share continuous coordinates. Player, desktop and ambient enablement remain independent.
+
+## Type direction
+
+The planner considers punctuation, measured widths, supplied cue runs and phrase starts. Read down the assigned lanes in source order, mirroring lateral anchors for right-to-left scripts. Preserve the full line through reflow. When several cues coincide or timing is too short, use a unified reading plane. Pause freezes choreography. Seeking reconstructs the scene at that exact position. Reduced motion retains the hierarchy and actual timed highlights. There is no estimated word mode.
+
+| Style | Layout and motion |
 | --- | --- |
-| Classic | Left-aligned rolling column with vertical settling |
-| Karaoke | Opposing line pair and rule, timed run highlight and lateral entrance |
-| Kinetic | Two typographic scales on an opposing diagonal |
-| Floating | Serif phrases at alternate anchors with phase-shifted drift |
-| Focus and depth | Dominant center line, softer adjacent text and focus transition |
-| Elastic | Editorial column, hairline and damped scale response |
-| Orbit | Ellipse with held center and opposite-moving context |
-| Constellation | Connected phrase positions with staggered emergence |
-| Cascade | Stepped word groups with delayed vertical reveals |
-| Minimal fade | Isolated serif line with a controlled opacity transition |
+| Editorial | Lead pull quote, sliding tint and indented serif turn. A horizontal shutter retires the previous quote. |
+| Karaoke | A wide current line with a separated next cue. Only supplied word times move the underline. |
+| Kinetic | Condensed impact and opposing directional reveals. Timed runs keep priority over decorative shutters. |
+| Floating | Alternating anchors with differing leading, gentle vertical lift and a soft exit. |
+| Focus and depth | Sharp centre with subdued softer context. Context blur is disabled with reduced motion. |
+| Elastic | Large lead and smaller book response settle with a damped, clearance-limited spring. |
+| Orbit | A fixed central title, moving satellite, ellipse and lightly travelling context. |
+| Constellation | A connected spine guides the eye down offset phrase lanes, ending in an emphasized phrase. |
+| Cascade | Stepped indents and increasing weight follow a vertical reveal. |
+| Minimal Cinema | Single book face, slow optical scale and restrained fade. |
+| Dimensional | Two perspective planes, skew, shadow and low-opacity trailing impressions. Decorative copies stay out of the reading order. |
 
-Reduced motion holds positions, bypasses cover motion and keeps lighting static. The rapid word treatment uses supplied timings only. Preview text is original. Inspect Player.xaml for templates, Deck.cs for glyphs and spacing, Scenes.cs for positioning, VerseView.cs for measurement and Perimeter.hlsl for light falloff.
+Headings and role names remain quiet in preference pages. Use the living preview for colour and flow, original non-song text for animation tests and a monitor diagram for display selection. The seven studio looks affect multiple creative controls without changing privacy or accessibility decisions.

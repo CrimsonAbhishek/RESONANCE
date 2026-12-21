@@ -17,6 +17,8 @@ public class NativeShader {
  }
 }
 "@
-$bytes=[NativeShader]::Compile([IO.File]::ReadAllBytes("$PWD\src\Perimeter.hlsl"))
-[IO.File]::WriteAllBytes("$PWD\src\Perimeter.ps",$bytes)
-"Compiled $($bytes.Length) bytes"
+foreach($name in "Perimeter","Canvas"){
+$bytes=[NativeShader]::Compile([IO.File]::ReadAllBytes("$PWD\src\$name.hlsl"))
+[IO.File]::WriteAllBytes("$PWD\src\$name.ps",$bytes)
+"$name compiled $($bytes.Length) bytes"
+}

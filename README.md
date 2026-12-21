@@ -1,13 +1,14 @@
-# RESONANCE  /  Renaissance 0.10.0
-Music, made visible.
+# RESONANCE · Symphony 0.11.0
 
-A local-first x64 Windows companion for music apps that publish Windows media sessions. [Quick start](QUICK_START.md) · [Privacy](PRIVACY.md) · [Test evidence](docs/TEST_REPORT.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md)
+**Music, made visible.** A local Windows music companion with an album-derived moving canvas, timed typography, ambient clock and optional desktop lighting.
 
-Run releases/RESONANCE-0.10.0/RESONANCE.exe. The player reads the current media session. It does not stream music, supply a catalog or require Spotify developer access. The right to use artwork and lyrics stays with the respective owners. Only the application's original code and assets are licensed here under MIT.
+Extract the win-x64 ZIP and run RESONANCE.exe. Start playback in a Windows media app. Press **E** for the signature player, **3** for Lyric Theatre or **4** for Ambient Cinema. Press the comma key to open preferences. See [Quick start](QUICK_START.md), [privacy](PRIVACY.md) and [known limits](docs/KNOWN_LIMITATIONS.md).
 
-## Build
+Targets Windows 10 2004 (build 19041) or later and Windows 11, x64. Portable, self-contained and unsigned. No installer, elevated privileges, account, startup task, remote update or telemetry. Music and any account stay in the original player. Playback capabilities depend on the Windows session.
 
-Use x64 Windows 10 build 19041+ or Windows 11, PowerShell 7 and .NET SDK 10. The scripts prefer a project-local .tools/dotnet.exe if available. From the repository root run
+## Build locally
+
+Use a supported .NET 10 SDK on Windows x64, Git and PowerShell 7. Run commands from the source root. The reference build used 10.0.405. Checked-in pixel shaders are compiled from the adjacent HLSL with Windows D3DCompiler. Run the shader step after changing HLSL.
 
 ```powershell
 dotnet restore src --locked-mode
@@ -15,19 +16,16 @@ dotnet restore src --locked-mode
 dotnet build src -c Release --no-restore
 ./scripts/Review.ps1 tests
 ./scripts/Package.ps1
-./scripts/Smoke.ps1 -Exe (Get-Content artifacts/r10/clean.txt -Raw).Trim()
 ```
 
-The precompiled Perimeter.ps is checked in. Rebuild it after editing the HLSL. The compiler uses the Windows D3DCompiler library. The package includes the .NET desktop runtime. The review harness is conditional and is excluded from publishing.
+Package publishes a self-contained single executable with separate documentation and licence notices, computes checksums and extracts the archive for inspection. The output is releases/RESONANCE-0.11.0. To test in an isolated local profile, launch with `--portable` from a writable directory.
 
-## Optional provider identification
+## Optional service identification
 
-Supply a real project URL or a dedicated authorized developer contact as the MSBuild property **LyricsClientContact**. A private .tools/Provider.props with Project → PropertyGroup → LyricsClientContact is supported. This value is embedded as publicly readable assembly metadata. Never put a secret there. The owner's portable build is configured. Independent source builds without identification can import lyrics offline and display a clear provider state. No contact entry is needed in the UI. At publication replace the local identifier with the genuine repository URL and repeat the live tests.
+Source builds are local-only until the maintainer supplies their own real developer identification. Set the MSBuild properties `LyricsClientContact` and `ArtworkClientContact` for the services being enabled. For example, define each in a PropertyGroup in a local Project file at .tools/Provider.props and .tools/Artwork.props respectively. Both files are ignored. Use an authorized developer email or a public project URL accepted by the service. Identification is visible inside the compiled binary. Never use credentials. Before public distribution replace private build contacts with the official project URL wherever accepted and review service terms again. Each service still requires user consent at runtime.
 
-## Evidence
+## Validation
 
-Run ./scripts/Review.ps1 with one mode. **tests** checks deterministic regressions and a private SMTC publisher. **visual** briefly plays a low-level tone, opens an overlay and writes private screenshots. It can query LRCLIB for the specified tracks and an eligible live Spotify session. **record** and **transport** need Python 3, Pillow and FFmpeg with libx264 on PATH. **performance** samples WPF and Windows GPU counters. **soak** cycles effects and layouts. These tests open real windows. Use a private interactive desktop. Review mode uses its own fixture profiles under artifacts/r10.
+Use the tests, visual, gallery, transport, record, performance or soak argument to scripts/Review.ps1 in an interactive Windows session. Review code compiles only with Review=true. Tests use separate settings under artifacts/s11. Windows tests create a temporary private media publisher and test windows. Visual runs briefly use the default output, overlays, full screen and the network. Keep the desktop clear and private. The local gallery and shipping studies require earlier private artwork inputs which are intentionally excluded. Without them core regression tests still work and visual fixtures have missing art. Recording requires a local Python installation with Pillow and FFmpeg with libx264. These developer tools are excluded from distribution.
 
-The internal visual run reused album regions from the owner's 0.9 Spotify captures in artifacts/spotify.png and REVIEW_PACKAGE/PNG/01-Compact.png. These are intentionally excluded from the source archive. Absent inputs fall back to the missing-cover experience. Do not publish private capture outputs.
-
-Read the [architecture](docs/ARCHITECTURE.md), [design system](docs/DESIGN_SYSTEM.md), [decisions](docs/DECISIONS.md) and [handoff](docs/PRODUCTION_STATE.md).
+See the [architecture](docs/ARCHITECTURE.md), [design system](docs/DESIGN_SYSTEM.md), [test report](docs/TEST_REPORT.md) and [release checklist](docs/RELEASE_CHECKLIST.md). Original code and assets use the [MIT licence](LICENSE). Third-party components and media retain their own terms.

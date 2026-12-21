@@ -1,9 +1,25 @@
-# Decision record
+# Engineering decisions · Symphony
 
-- Preserve the working local 0.9 executable and archive. The Git tag checkpoint-0.9.0-before-renaissance captures the source. Release outputs use separate versioned paths. No remote release.
-- Keep the WPF shell, native media sessions and WASAPI. The existing code already exposed transport capabilities, click-through windows, keyboard input and portable hosting. A ShaderEffect can run through WPF's Direct3D pipeline with a single small dynamic texture. Direct2D or custom swap chains would need another transparent interop path and device-loss handling. They remain candidates for frame pacing work. No competing renderer benchmark is claimed.
-- Replaced the fixed thumbnail target with bounded display-aware decoding. Enlarging a 300-pixel session thumbnail cannot recover detail. No synthetic art or unlicensed artwork download.
-- Use the documented [LRCLIB API](https://lrclib.net/docs), its [terms](https://lrclib.net/terms), and local imports. A dedicated owner-approved client identifier is supplied at build time. A future public repository URL must replace it. No Spotify lyric extraction, anonymous scraping or invented contact. Other commercial catalogs would require their own agreements or credentials. No paid fallback is wired. HTTP storage constraints are respected. Offline copies require permission from the user for material they may store.
-- No per-process loopback in this build. A Windows media source ID need not map to a single audio process, particularly for browsers and packaged apps. Device loopback works on the minimum OS. The UI discloses mixed output.
-- Measure compositor callbacks, offscreen raster times and recording cadence separately. The review uses original lyric text and isolated transport to avoid manipulating the user's music. A real Spotify session and three network lookups supplement controlled evidence.
-- Keep OS file pickers for file import and export. Application dialogs, menus and settings use the shared dark templates.
+## Preserve the product
+
+Checkpoint checkpoint-0.10.0-before-symphony at 6d93b6f precedes this work. The earlier portable executables and ZIPs remain separate. Read previous settings, write only the new profile version and keep user lyric imports out of managed eviction. Use a temporary profile and a separate Windows test publisher for package verification.
+
+## Keep WPF for measured reasons
+
+The application needs native text shaping, accessible controls, per-monitor windows and low-cost shader motion. WPF and existing Direct3D pixel shader integration meet these constraints without an embedded browser, new runtime, Direct3D surface sharing or a process boundary. The compact and expanded modes use different hierarchies. A deterministic scene planner replaces a fixed stack of lyric lines. Native shaping takes priority over a decorative layout when text exceeds a lane. The visual direction was informed by local design, shader-programming and visual-iteration guidance, with separate source reviews of playback, providers and typography. No third-party visual assets were generated for the player.
+
+Repeated tests on the same display compared the original dual callback plus 7 ms timer, a compositor subscription alone, a scoped precision request, a timer driving scene work and a retained WPF property animation. A native animation sustained the best callback pacing in both comparisons. The upper scrim now changes opacity from 1 to 0.925 in nine seconds with a smooth reversal. This animates the local contrast field without changing text or cover opacity. One subscription drives time-based scene updates. Balanced caps at 72 so two refresh periods can align on the measured approximately 144 Hz desktop. Desktop edges retain a separate 60 update limit. Power-saving, reduced-motion, hidden and suspended states release the native animation. The timer test is excluded from release. The improvement costs more active composition time, especially on the desktop overlay. The measured results and scope are in TEST_REPORT.
+
+The custom perimeter shader remains because one shared arc, a small premultiplied texture and four clipped tiles avoid shading the whole transparent desktop. The Living Canvas shader uses a locally generated vector field, warped sampling and a small perceptual colour table. This leaves cycle-heavy palette estimation and soft backdrop generation outside the frame loop. Retain the existing logo and original paths. Reference system fonts instead of redistributing them.
+
+## Providers and licensing
+
+The optional [LRCLIB API](https://lrclib.net/docs.txt) is identified with application name, assembly version and maintainer contact. Registration and a shared API secret are unnecessary. The conservative process-wide spacing and limited recovery attempts leave headroom. User permission is required independently of HTTP cache eligibility.
+
+[MusicBrainz guidance](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting) drives a separately consented client with identification, pacing and server backoff. [Cover Art Archive](https://musicbrainz.org/doc/Cover_Art_Archive/API) supplies a candidate front image only after corroboration. No local artwork archive is built. Keep the session thumbnail when uncertain. [Apple's search API](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/) was considered and excluded because this product is an independent companion without a store promotion flow. This release contains no paid API, client modification or protected-service extraction.
+
+The supplied executable uses the approved client contact. Source and review archives exclude local build properties. Switch to a real project repository URL where accepted before public release. The application itself remains MIT and the owner review remains private.
+
+## Testing boundary
+
+No system security or display configuration changes. Protected locks, sleep, actual device removal and forced source playback are excluded from unattended tests. Review builds use controlled Windows publication, synthetic inputs, earlier session artwork and opt-in live provider requests. The real executable is tested in a separate directory. DWM desktop timing and accepted callback intervals are reported separately. System-wide traces were avoided to limit unrelated process data. No app-specific presentation rate is asserted.
