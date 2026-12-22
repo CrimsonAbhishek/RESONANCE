@@ -1,59 +1,74 @@
-# Polaris 0.12.1 · Windows verification
+# Director’s Cut 0.12.2 · Windows verification
 
-The starting point was d8905efc4ee6c26f8bc0f7056ff065347d5cb993 on polaris/0.12.0. Local HEAD, the remote branch and PR #1 agreed. The initial working tree was clean. The prior regression run logged 128 PASS lines. The local checkpoint and all earlier portable releases remain separate.
+The starting tree was clean. The checked-out branch, origin and PR #1 matched 272fac8d7b041d7df529ed1e55dbb3b514fc911b. The previous suite logged 14 offline checks and 134 regression PASS lines. Local checkpoint checkpoint/0.12.1-before-directors-cut preserves that revision. This update continues on polaris/0.12.0. The versioned release remains subject to visual approval.
 
-## Verification scope
+## What ran
 
-One Windows 11 x64 desktop, WPF tier 2, 1920 × 1080 at about 144 Hz. Release and Review builds used .NET SDK 10.0.405. Locked restore with a direct and transitive audit succeeded. NuGet reported no known vulnerable dependencies at check time. Checks include completion markers in their line counts.
+The final scheduler received separate offline, regression, native, probe, process isolation and timing reruns. The visual gallery and live Audius checks use the preceding executable code, before the final scheduler adjustment.
 
-| Suite | Evidence |
+| Workload | Evidence on the test desktop |
 | --- | --- |
-| scripts/Check.ps1 | 14 deterministic checks. No interactive desktop, network stream or audio device required by the assertions. |
-| Review.ps1 tests | 134 PASS lines. Private Windows media publisher, command ordering, timing, track changes, seek, lyric/cover cancellation, offline and corrupt storage, rate limits, overlay interaction, source guards and library tests. |
-| Review.ps1 native | 34 PASS lines. Native clock and sidecar LRC without an external player dependency. Real MP3, WAV, AAC, FLAC and M4A fixture playback, manual and embedded images, pause, resume, seek, history, automatic next, rapid changes and restart bookmark. Corrupt and missing files failed safely. |
-| Review.ps1 stream | 15 PASS lines in a live run. Identified public track J55W3vk by exact ID. Windows reported a 20.2-second duration, playback through completion and seek capability. A 480-pixel cover arrived. Artist results, another page, related tracks and a public album with track contents were returned. |
-| Review.ps1 isolation | Separate-process test sound registered 0.045221 peak sampled RMS in the Windows mix and 0.000016 in the isolated meter. Local playback then registered 0.007339 in the isolated meter. Neither test writes audio samples to disk. |
-| Review.ps1 tour121 | Six PASS lines. Local playback and all four source sizes were checked in a real fullscreen window. |
+| Check.ps1 | 23 offline assertions, including focal cropping, simulated 125% and 150% geometry, multilingual motifs, tempo tags, offsets and enhanced time round trips |
+| Review.ps1 tests | 133 PASS lines. Foreground suppression skipped while an unrelated window held focus. The suite exercises consent migration, offline reads, corrupt data, playback commands, refresh races and scan cancellation. |
+| native | 34 PASS lines with original local fixtures and no Windows media session at test start. MP3, WAV, AAC, FLAC and M4A clocks, APIC, FLAC picture and covr, sidecar LRC, seek, repeat, source cancellation, missing and damaged files, bookmark and queue changes. |
+| probe | 17 PASS lines. A held provider request reproduced a timeout bug with the earlier one-shot watchdog. Repeated Pause survives an expired interval. Repeated Play resumes timeout monitoring. Delayed errors and results cannot resurrect a revoked stream. Moving an entry while reconnecting preserves selection. Eight capture shutdowns exercised cancellation during activation and operation. |
+| tour122 | 20 PASS lines. The running review build used synthetic audio, original covers and an original six-cue text. Studio stamp, undo, redo, private save, reload, repeat motif, pause and backward seek exercised the native player. |
+| isolation | A separate-process tone gave 0.116554 peak sampled RMS on the Windows mix and 0.000016 on process capture. Native playback gave 0.007340. This checks one device configuration. |
+| stream | 15 PASS lines. An eligible 20.2-second Audius recording completed through the Windows engine. Search, paging, related results, artist and album access, mixed queue, pause, resume, revocation and visual restrictions passed. No streaming fixture enters the archive. |
 
-### Playback and fault handling
+The native clock passed 450 ms at the 610 ms observation. Five rapid switches reached the last playing track with artwork in 104 ms. These are observations from the harness, not speaker-output latency. The 25,000-entry synthetic migration and backup took 186 ms and an artist filter took 2.98 ms. The 20,000-path check took 118 ms with four dispatcher ticks. These workloads do not represent 25,000 distinct file decodes.
 
-- A second live queue advanced automatically from a local file to Audius. The stream paused, resumed and skipped forward to local playback. Previous followed by Disconnect cancelled resolution and retained two local slots. The online guard disabled analysis and lyrics. Remote seeking capability was reported, but seek accuracy was not measured.
-- Test-only failures injected at resolution exercised network loss and changed access. No physical adapter interruption or regional denial was induced. The mid-play network recovery branch was not proved against an actual outage. Provider metadata and availability can change.
-- Explicit commands now short-circuit when already satisfied. A real private SMTC publisher received Play, Pause, Play, Pause, Next, Previous and seek to 12 seconds from a sequence containing repeated explicit commands and two toggles. The first repeated-command test failed before this correction.
-- A scan with 20,000 repeated paths took 125 ms with four dispatcher ticks. Migration with backup took 226 ms on 25,000 synthetic records and an artist filter took 3.00 ms. This does not measure indexing 25,000 distinct audio files. Duplicate slots, reorder, original shuffle order, repeat decisions, removal, missing files, relocation, backup recovery, migration and cancellation at close passed.
-- In the final local fixture run the first sample past 450 ms occurred 711 ms after starting, and five quick changes reached final playback with the intended cover after 106 ms. These include polling latency.
-- A 390-second run with the candidate playback engine passed with 22 observed track starts, before the final artwork and navigation polish. At 6, 66, 126, 186, 246, 306, 366 and 390 seconds, handles were 1186, 1192, 1214, 1219, 1196, 1218, 1240 and 1221. Private memory was 115, 126, 147, 129, 144, 127, 137 and 149 MiB. Working set ranged from 195 to 233 MiB. Some tests overlapped. The increase warrants a longer isolated trace.
+The monitor test observed creation, rename, stamp change, loss, return and removal from the index. Playlists, favourites and queue references followed the observed rename. The source remained on disk after forgetting it and the watcher respected that exclusion. No real drive was unplugged.
 
-### Artwork, lyrics and recordings
+One identified MusicBrainz query returned HTTP 503 with Retry-After 1. No further live requests were made to that endpoint. A verified live Cover Art Archive upgrade remains open.
 
-The controlled MusicBrainz request returned HTTP 503 and Retry-After 2. The response described a busy server. No live artwork upgrade is claimed. Controlled responses verified larger archive covers, rejected wrong artwork and mismatched editions and preserved an override on late response. LRCLIB tests used fixtures, not a fresh live song match.
+## Artwork and motion review
 
-The [300](polaris121/Cinema-300.png), [640](polaris121/Cinema-640.png) and [1200](polaris121/Cinema-1200.png) pixel square originals stayed framed on Living Cinema. The [3200 × 1800](polaris121/Cinema-3200.png) original filled the viewport. [Gallery](polaris121/Gallery.png) keeps the entire rectangle. These are original generated graphic studies rasterized at those sizes. The 3200 image is a separate manual selection, not an enhanced thumbnail.
+[Chromatic](polaris122/Chromatic.png) · [Director](polaris122/Director-3.png) · [Studio](polaris122/Studio.png) · [Inspector](polaris122/Inspector.png) · [Albums](polaris122/Albums.png)
 
-[Library](polaris121/Home.png) · [Artists](polaris121/Artists.png) · [Narrow layout](polaris121/Narrow.png) · [Compact](polaris121/Compact.png) · [Lyric Theatre](polaris121/Theatre.png) · [Audio settings](polaris121/Isolation.png)
+The automatic Cinema test kept 300, 640 and 1200 pixel square artwork framed at 1920 × 1080. A 3200 × 1800 original qualified for full bleed. Ambient switched to Canvas on a 300 px replacement. Theatre protected the smaller cover. The inspection pass found clipping in the Studio capture, a misleading empty folder heading and weak contrast behind the clock. The updated capture includes the outer surface, Studio wraps long editable lines, the heading follows missing status and a localized scrim protects clock contrast.
 
-Inspected application renders and window recordings. Corrected transport text bounds, artist count grammar and wide-cover framing on artist tiles. Line-based speech remains line timed. Direction checks include Urdu and Arabic. Phrase tests include Hindi, Punjabi, Arabic, English, Japanese and combining marks. No native-speaker review is claimed.
+The private gallery includes 30 PNGs from WPF surfaces and nine silent MP4 window captures. Sampled stills and sequences were inspected, including consecutive Director frames. Capture reads ranged from 43.87 to 60.11 per second. Encoding at 60 fps can repeat frames. The isolated overlay video uses black for transparency. None of these counts measures physical frame delivery.
 
-Stills use WPF rendering at the window content size. Local MP4s use isolated Windows window reads, silent H.264 at a nominal 60 frames/s with repeated samples. The lighting recording isolates the transparent layer against black. It excludes the owner's desktop. Third-party discovery images and recordings stay outside the source and portable archives.
+## Scene scheduling
 
-## Performance
+Windows WPF tier 2, one display, approximately 144 Hz. The harness times accepted intervals in milliseconds using a monotonic clock. Balanced scenes have a 16.67 ms p95 target. Active tests use the same fixture cover and controlled playback clock. The first two 0.12.2 runs overlapped a separate playback endurance process. The control reran the preserved 0.12.1 review binary during that load, without the GPU counter sampler.
 
-Final performance run with elapsed-time review scenes, a local test cover and synthetic playback timing. p95 is the interval between accepted WPF scene updates. Balanced active target ≤16.67 ms. The older compact baseline did not use an identical active sample. Review mode suppresses normal external polling. Neither the callback count nor the DWM desktop counter measures per-window displayed FPS. PresentMon was unavailable.
+| Accepted interval p95 | Prior baseline | 0.12.1 control | 0.12.2 concurrent A | Concurrent B | Before recovery, alone |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Compact active | 14.13 | 21.63 | 19.66 | 29.09 | 14.49 |
+| Theatre | 14.18 | 13.99 | 14.50 | 14.54 | 14.35 |
+| Cinema | 14.21 | 14.74 | 14.25 | 14.49 | 20.55 |
+| Desktop edges | 15.33 | 15.13 | 15.26 | 15.25 | 16.87 |
 
-| Scene | Accepted p95 ms | Callback p95 ms | Process CPU % | Working MiB |
+Compact missed the target during concurrent testing. In run B the raw WPF callback interval itself reached 24.37 ms p95. The older control also missed the target. The measurements do not establish a single cause. Theatre dispatcher allocation in the two concurrent tests was 794 and 783 KiB/s compared with 908 KiB/s at baseline. The profiler reports scheduling and desktop-wide DWM counters. PresentMon was unavailable. No per-window physical FPS claim is made.
+
+The first early-admission change still left Theatre at 20.64 ms. The final balanced scheduler accepts a useful early callback after 8.33 ms and temporarily targets 120 updates/s for one second after a missed interval. Idle and performance modes keep their caps. The workload, shader and resolution stayed the same.
+
+| Final p95 in ms | Run A | Run B | Run B CPU | Run B working MiB |
 | --- | ---: | ---: | ---: | ---: |
-| Compact active | 14.16 | 7.29 | 1.03 | 149 |
-| Signature balanced | 14.77 | 12.95 | 1.10 | 151 |
-| Signature quality | 7.29 | 7.30 | 0.71 | 151 |
-| Desktop overlay with expanded window | 14.63 | 14.45 | 2.00 | 171 |
-| Full Living Canvas | 14.13 | 7.31 | 1.08 | 164 |
-| Cinema with Aurora | 14.14 | 7.33 | 1.63 | 168 |
-| Lyric Theatre | 14.13 | 7.27 | 1.97 | 175 |
+| Compact active | 14.45 | 14.31 | 1.47% | 144 |
+| Theatre | 14.10 | 14.23 | 2.04% | 168 |
+| Cinema | 14.16 | 14.24 | 0.91% | 161 |
+| Desktop edges | 15.62 | 15.03 | 1.99% | 168 |
+| Full Living Canvas | 14.25 | 14.31 | 1.29% | 154 |
 
-All measured active balanced scenes met the interval target in this short run. The paused compact startup sample was 14.23 ms. An earlier paused run reached 34.70 ms as the idle limiter engaged. The active target excludes idle. The busiest sampled GPU engine for the process averaged 13.59% with a 25.52% maximum across 34 samples, not total GPU usage. Dispatcher allocation was 294 KiB/s in active Compact and 974 KiB/s in Theatre. Offscreen CPU-side WPF snapshots took a median 184.12, 324.76 and 739.19 ms at 1080p, 1440p and 2160p respectively. These are expensive captures, not higher-resolution hardware playback measurements.
+Both final standalone runs met the active scheduling target. Concurrent stress was not repeated with the final scheduler. Theatre dispatcher allocation was 1038 and 867 KiB/s respectively. Skipping settled transforms reduced repeated writes, but higher update frequency can increase total allocation. In run B, 25 samples of the busiest GPU engine for this process averaged 11.82% with a 25.68% maximum. Offscreen WPF p50 was 191.85 ms at 1080p, 330.26 at 1440p and 749.42 at 4K. Those software renders do not measure live refresh.
 
-## Distribution
+## Endurance
 
-A fresh ZIP extraction matched the executable checksum. An isolated --portable launch created its window in 2921 ms, sampled 149.4 MiB working set and 0.039% process CPU over five seconds, then exited with code 0. Windows UI Automation invoked the actual Play button with a private synthetic profile. Its position advanced from 1.819 to 2.917 s and stayed at 2.962 s while paused. No user profile or private fixture is bundled.
+The uninterrupted 1,800-second run used the playback implementation later committed in c0021fc before subsequent monitoring, reconnect and scene scheduling changes. A private profile looped original MP3, FLAC and M4A fixtures. It observed 115 playback revisions and 19 source switches, ending in playback. Some intervals overlapped other isolated checks. No external application was closed. An earlier interrupted run at 1208 s was excluded.
 
-CI has a separate read-only Windows workflow. Interactive results above are local. Check PR #1 for hosted run status. CodeRabbit provided no substantive review on the inspected PR. Physical display hot-plug, mixed DPI, exclusive fullscreen, device changes, sleep, lock, long-term stability and verified per-window presentation remain open. See [known limitations](KNOWN_LIMITATIONS.md).
+| Process sample | First at 6 s | Observed range | End at 1800 s |
+| --- | ---: | ---: | ---: |
+| Handles | 1167 | 1165–1251 | 1209 |
+| Private MiB | 118 | 109–139 | 117 |
+| Working set MiB | 188 | 188–228 | 206 |
+
+CPU averaged 0.05% normalized over all logical processors by the end. This low-volume playback test does not establish leak freedom, overnight reliability or fullscreen GPU performance. Repeat with `./scripts/Review.ps1 endurance -Minutes 480` for eight hours.
+
+## Packaging and boundaries
+
+The executable-code checkpoint c8c2387 was published locally and extracted into a fresh writable folder. The window appeared in 4251 ms, sampled at 155.4 MiB working set, and exited normally. UI Automation invoked play on the portable executable. The clock advanced from 1.840 to 2.925 s and stayed at 2.982 s across two paused samples. The final documentation build receives a separate clean-extraction check recorded on PR #1.
+
+Hosted Windows validation is separate from interactive desktop results. See [PR #1](https://github.com/CrimsonAbhishek/RESONANCE/pull/1) for exact head and workflow status. Physical mixed DPI, monitor and device hot-plug, sleep, lock, network cable interruption and overnight stability remain unverified. Studio export formatting was checked in memory. The native Save As dialog was not driven automatically.

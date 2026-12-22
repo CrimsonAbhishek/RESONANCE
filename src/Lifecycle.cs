@@ -200,7 +200,11 @@ public partial class Player
         finally { refreshing = false; }
     }
     readonly Display local = new() { Brightness = 1 };
-    double nextScene, nextSeek, nextClock;
+    double nextScene, lastScene, recoverUntil, nextSeek, nextClock;
+    // At 96 Hz a late callback can arrive just before the deadline. Rejecting
+    // it can cost another refresh and exceed the 60 Hz presentation budget.
+    internal static bool SceneDue(double now,double last,double deadline,double period) =>
+        now>=deadline-.001 || (period==1d/96 && now-last>=1d/120);
     Color startHue, startShade, oldA, oldB;
     double tintStart, lastTint = -1;
     bool paletteMoving;
@@ -209,16 +213,23 @@ public partial class Player
         if (locked || suspended || closing) return;
         inputs++;
         double now = Now;
-        if (now < nextScene - .001) return;
         double period = p.Quality switch { 0 => 1d / 30, 1 => 1d / ((!media.Playing && !ambient && !p.Light && halos.Count == 0 && now - lastInput > 5) ? 30 : 96), _ => 1d / 240 };
 #if REVIEW
         if(compareRate)period=1d/60;
 #endif
+        if(!SceneDue(now,lastScene,nextScene,period))return;
+        if(period==1d/96){
+            // Recover for one second after a missed budget. No second timer,
+            // busy loop, resolution change or work while idle.
+            if(lastScene>0 && now-lastScene>1d/60 && now-lastScene<.1)recoverUntil=now+1;
+            if(now<recoverUntil)period=1d/120;
+        }
+        lastScene=now;
         updates++;
 #if REVIEW
         frameObserved?.Invoke();
 #endif
-        nextScene = now - nextScene > period ? now + period : nextScene + period;
+        nextScene = now - nextScene > period ? now + period : Math.Min(nextScene + period,now + period + .001);
         if (now > noticeEnd && message.Visibility == Visibility.Visible) message.Visibility = Visibility.Collapsed;
         if (!hidden && !(keyboardNavigation && IsKeyboardFocusWithin && !ambient) && (fullscreen || ActualWidth >= 770) && now - lastInput > 3.6 && !dragging && prefs == null && popup?.IsOpen != true && !controls.IsMouseCaptureWithin && !(Keyboard.FocusedElement is Slider))
         {

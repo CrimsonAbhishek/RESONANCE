@@ -43,6 +43,8 @@ public partial class Player
             Assert(Lyrics.Anchor("",edit,4)=="[00:04.000]<00:04.000>Early <00:05.000>call","restamp retains relative timings");
             var tempoLine=Lyrics.Parse("[00:00]Running down the coastline\n[00:03]Rest");
             Assert(Director.Score(tempoLine,144)[0]==2&&Director.Score(tempoLine,65)[0]==9,"tempo tag changes cut without changing cue timing");
+            Assert(SceneDue(.009,0,1d/96,1d/96)&&!SceneDue(.0069,0,1d/96,1d/96),"accept jittered callback but limit normal 144 Hz input");
+            Assert(!SceneDue(.015,0,1d/30,1d/30),"keep idle and performance caps");
             return 0;
         }catch(Exception ex){output.WriteLine("FAIL "+ex);return 1;}
     }

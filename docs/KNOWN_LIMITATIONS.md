@@ -1,5 +1,6 @@
 # Polaris 0.12.2 · Known limitations
 
+- Final standalone timing passed in two short runs. Earlier tests under concurrent load missed the target. The final scheduler can spend more CPU and allocations on recovery. No verified presentation-level FPS, concurrent gaming guarantee or repeat of the full endurance workload after the scheduling change.
 - Automatic Director is a design heuristic. A tempo tag can influence layout. Only explicit word stamps drive word cues. Lyric Studio attaches to local files and stores a private working copy. Times below zero clamp to zero. Timing tags and metadata remain visible during editing. Reopen Studio when changing tracks.
 - Crop focus is a preference shared across albums. Restricted artwork stays framed. A focal point cannot authorize a low-resolution fill. The inspector compares against the current window and changes after resizing.
 - Windows decoders, output device and source determine format and seek support. Path deduplication does not identify identical audio in different files. The index supports 50,000 local paths and a 64 MiB serialized file. Startup, grouping and filtering still have dispatcher work. Avoid concurrent writers to one profile.
