@@ -10,4 +10,4 @@ for w in (640, 1200):
     for j in range(85):
         g.line([(x,w*(.55+.0036*j+.12*math.sin(5*x/w+j*.04+.18)+.08*math.sin(9*x/w-j*.012)))
                 for x in range(w+1)],'#F8CF8C',max(1,w//710))
-    im.save(Path('artifacts/p121/native')/f'{w}.png')
+    im.save(Path('artifacts/p122/native')/f'{w}.png')

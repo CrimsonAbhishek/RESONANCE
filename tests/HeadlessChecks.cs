@@ -28,6 +28,21 @@ public partial class Player
             var parsed=Lyrics.Parse("[00:01]पहली रात\n[00:04]<00:04>One <00:05>day");
             Assert(parsed.Length==2&&parsed[0].Words.Length==0&&parsed[1].Words.Length==2,"no fabricated word timings");
             Assert(ArchiveArtwork.Identity=="https://github.com/CrimsonAbhishek/RESONANCE"&&ProviderRules.Metadata("LyricsClientContact")==ArchiveArtwork.Identity,"public identification");
+            Assert(!FillAllowed(0,1920,1080,1536*1.5,864*1.5,false)
+                &&FillAllowed(0,1920,1080,1536*1.25,864*1.25,false),"physical viewport with 125 and 150 percent DPI");
+            var crop=Crop(3200,3200,16d/9,.5,1);
+            Assert(crop.Height==1800&&crop.Y==1400&&crop.Width==3200,"focal framing");
+            var text="[00:00]एक रात\n[00:04]چاند کہاں؟\n[00:08]ਰਾਹ\n[00:10]صباح، مساء\n[00:14]एक रात\n[00:17]Light!";
+            var score=Director.Score(Lyrics.Parse(text));
+            Assert(score.Length==6&&score.Distinct().Count()>=3&&score[0]==score[4]&&
+                score.Reverse().SequenceEqual(Director.Score(Lyrics.Parse(text)).Reverse()),"repeated multilingual motifs and reverse seek");
+            var stamp=Lyrics.Anchor("","<00:03>Early <00:04>call",3);
+            var edit=Lyrics.Shift(stamp,-.1);
+            Assert(edit=="[00:02.900]<00:02.900>Early <00:03.900>call"&&Lyrics.Parse(edit)[0].Words.Length==2,"enhanced stamp and export");
+            Assert(Lyrics.Anchor("[offset:200]","Quiet",2.5)=="[00:02.700]Quiet","stamp with file offset");
+            Assert(Lyrics.Anchor("",edit,4)=="[00:04.000]<00:04.000>Early <00:05.000>call","restamp retains relative timings");
+            var tempoLine=Lyrics.Parse("[00:00]Running down the coastline\n[00:03]Rest");
+            Assert(Director.Score(tempoLine,144)[0]==2&&Director.Score(tempoLine,65)[0]==9,"tempo tag changes cut without changing cue timing");
             return 0;
         }catch(Exception ex){output.WriteLine("FAIL "+ex);return 1;}
     }

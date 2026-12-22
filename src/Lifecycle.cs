@@ -181,7 +181,7 @@ public partial class Player
         try
         {
             Sync();
-            if (CanIdle(p.Idle, Native.Idle(), ambient || prefs != null || Native.Full())) Ambient(true);
+            if (CanIdle(p.Idle, Native.Idle(), ambient || prefs != null || studio!=null || Native.Full())) Ambient(true);
             if (p.Library) library.Snapshot(media); else await media.Poll(source);
             if (!CanFinish(request) || source != p.Source) return;
             if (track != media.Track) UpdateTrack(); else Discover();
@@ -189,7 +189,7 @@ public partial class Player
             prev.IsEnabled = c?.IsPreviousEnabled == true; next.IsEnabled = c?.IsNextEnabled == true;
             play.IsEnabled = c?.IsPlayPauseToggleEnabled == true || (media.Playing ? c?.IsPauseEnabled == true : c?.IsPlayEnabled == true);
             if (p.Library) prev.IsEnabled = next.IsEnabled = play.IsEnabled = library.Items.Count > 0 || library.Queue.Count > 0;
-            PlaybackIcon(media.Playing, iconScale > 0 ? iconScale : 23);
+            PlaybackIcon(p.Library ? library.Requested : media.Playing, iconScale > 0 ? iconScale : 23);
             seek.IsEnabled = (p.Library ? library.CanSeek : c?.IsPlaybackPositionEnabled == true) && media.Duration > 0;
             positionAt = Now; position = media.Position; seek.Maximum = Math.Max(1, media.Duration); seek.Opacity = media.Duration > 0 ? 1 : .35; total.Text = TimeText(media.Duration);
             SetSource();

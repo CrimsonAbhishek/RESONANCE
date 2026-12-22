@@ -33,7 +33,7 @@ public partial class Player {
  var art=Tags.Read(Path.GetFullPath("../native/1.mp3"),default).Image;
  media.Track=new Track("Tidal Study","Meridian Lab","Low Water",art);media.Duration=180;UpdateTrack();await Task.Delay(700);await Profile();return;
  }
- if(mode=="tour121"){await Tour121();return;}
+ if(mode=="tour122"){await Tour122();return;}
  if(mode=="isolation"){await Isolation();return;}
  if(mode=="endurance"){await Endurance();return;}
  if(mode=="stream"){await StreamCheck();return;}

@@ -189,6 +189,7 @@ public partial class Player
                 cropPreview=new Image{Stretch=Stretch.Uniform};cropNote=Label("CROP STUDY",11,true);
                 PreviewCell(artPreview,Label("FULL SLEEVE",11,true),0);PreviewCell(cropPreview,cropNote,1);
                 page.Children.Add(compare);Layout();
+                artStatus = Label(ArtInfo(), 14); artStatus.TextWrapping = TextWrapping.Wrap; artStatus.Margin = new(0, 10, 0, 20); page.Children.Add(artStatus);
                 Pick("Cinema framing", CinemaNames, p.Cinema, CinemaMode);
                 Hint("Automatic preserves square covers on wide displays. Fill needs enough source pixels and permission to crop. Smaller images use Living Cinema.");
                 ActionRow("Choose album image…", ChooseImage);
@@ -197,7 +198,7 @@ public partial class Player
                 Range("Vertical crop",p.FocusY,0,1,.5,x=>p.FocusY=x);
                 Flag("Slow movement", p.Motion, x => p.Motion = x, true);
                 Flag("Pointer parallax", p.Parallax, x => p.Parallax = x);
-                artStatus = Label(ArtInfo(), 14); artStatus.TextWrapping = TextWrapping.Wrap; artStatus.Margin = new(0, 10, 0, 20); page.Children.Add(artStatus);
+
                 Sub("OPTIONAL ONLINE ARTWORK");
                 Flag("Look up larger covers", p.OnlineArtwork, x =>
                 {

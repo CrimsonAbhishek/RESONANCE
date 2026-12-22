@@ -1,19 +1,19 @@
-param([ValidateSet("tests","visual","gallery","performance","record","soak","transport","native","probe","stream","endurance","tour121","isolation")][string]$Mode="tests",[ValidateRange(30,1440)][int]$Minutes=30)
+param([ValidateSet("tests","visual","gallery","performance","record","soak","transport","native","probe","stream","endurance","tour122","isolation")][string]$Mode="tests",[ValidateRange(30,1440)][int]$Minutes=30)
 $ErrorActionPreference="Stop"
 $dotnet=if(Test-Path .tools/dotnet.exe){".tools/dotnet.exe"}else{"dotnet"}
 $bin="artifacts/p122/runner-$Mode"
 $dir="$PWD\artifacts\p122\$Mode"
 New-Item -ItemType Directory -Force $dir | Out-Null
-if($Mode -in "tests","endurance","native","performance","tour121","isolation","stream" -and !(Test-Path artifacts/p122/native/1.lrc)){python scripts/Fixtures.py; if($LASTEXITCODE){throw "Generate fixtures first"}}
+if($Mode -in "tests","probe","endurance","native","performance","tour122","isolation","stream" -and !(Test-Path artifacts/p122/native/1.lrc)){python scripts/Fixtures.py; if($LASTEXITCODE){throw "Generate fixtures first"}}
 & $dotnet build src -c Release --no-restore -p:Review=true -o $bin
 if($LASTEXITCODE){throw "Review build failed"}
-if($Mode -in "record","transport","tour121","stream"){
+if($Mode -in "record","transport","tour122","stream"){
     Copy-Item scripts/capture/*.py -Destination $dir
     if(Test-Path artifacts/tour/ffmpeg.exe){$env:PATH="$PWD\artifacts\tour;$env:PATH"}
     Get-Command python,ffmpeg.exe -ErrorAction Stop | Out-Null
     "" | Set-Content "$dir\cadence.txt" -Encoding ascii
 }
-if($Mode -eq 'tour121'){python scripts/ArtStudy.py; if($LASTEXITCODE){throw 'Art study failed'}}
+if($Mode -eq 'tour122'){python scripts/ArtStudy.py; if($LASTEXITCODE){throw 'Art study failed'}}
 if($Mode -eq 'isolation'){
     $tone=[System.Media.SoundPlayer]::new((Resolve-Path artifacts/p122/native/sample.wav).Path)
     if(Test-Path "$dir/signal"){Clear-Content "$dir/signal"}

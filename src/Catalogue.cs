@@ -15,6 +15,8 @@ record Slot(Guid Id, Guid Song);
 sealed class Shelf
 {
     public int Schema { get; set; } = 1;
+    public bool Watch { get; set; }
+    public List<string> Ignored { get; set; } = [];
     public List<string> Folders { get; set; } = [];
     public Dictionary<string, List<Guid>> Lists { get; set; } = new();
     public HashSet<Guid> Stars { get; set; } = [];
@@ -78,7 +80,7 @@ sealed partial class Library
         {
             var d = JsonSerializer.Deserialize<Shelf>(bytes);
             if (d.Schema != 1 || d.Lists == null || d.Lists.Values.Any(v => v == null) || d.Offsets == null || d.Stars == null || d.Recent == null ||
-                d.Folders == null || d.Folders.Any(string.IsNullOrEmpty) || d.Order == null || d.Sequence == null ||
+                d.Ignored==null || d.Ignored.Count>Capacity || d.Ignored.Any(string.IsNullOrEmpty) || d.Folders == null || d.Folders.Any(string.IsNullOrEmpty) || d.Order == null || d.Sequence == null ||
                 d.Order.Any(x => x == null) || d.Order.Count > Capacity || d.Repeat is < 0 or > 2 || d.Volume is < 0 or > 1) throw new InvalidDataException();
             return d;
         }, new Shelf());
@@ -129,7 +131,7 @@ sealed partial class Library
         // Freeze the small mutable collections before background serialization.
         _ = Write("shelf", new Shelf
         {
-            Folders = [.. Data.Folders],
+            Folders = [.. Data.Folders], Watch=Data.Watch, Ignored=[.. Data.Ignored],
             Stars = [.. Data.Stars],
             Recent = [.. Data.Recent],
             Order = Data.Order.Where(x => ById[x.Song].Remote == null).ToList(),
@@ -143,10 +145,10 @@ sealed partial class Library
             Lists = Data.Lists.ToDictionary(x => x.Key, x => x.Value.ToList())
         });
     }
-    public void Edit(bool redraw = true) { if (lifetime.IsCancellationRequested) return; saveTimer.Stop(); saveTimer.Start(); if (redraw) Changed?.Invoke(); }
+    public void Edit(bool redraw = true) { if (lifetime.IsCancellationRequested) return; SyncFolders(); saveTimer.Stop(); saveTimer.Start(); if (redraw) Changed?.Invoke(); }
     public Task Flush() { if (saveTimer.IsEnabled) Persist(); return pending; }
     readonly CancellationTokenSource lifetime = new();
-    public void Close() { if (lifetime.IsCancellationRequested) return; lifetime.Cancel(); Stop(); Flush().GetAwaiter().GetResult(); }
+    public void Close() { if (lifetime.IsCancellationRequested) return; lifetime.Cancel(); StopFolders(); Stop(); Flush().GetAwaiter().GetResult(); }
     public bool Playlist(string oldName, string name)
     {
         name = name?.Trim();
@@ -160,6 +162,7 @@ sealed partial class Library
         if (Indexing) { notice("Wait for the current scan to finish."); return; }
         if (CurrentSong?.Id == song.Id) Stop();
         var playing = Selected;
+        if(Data.Ignored.Count<Capacity)Data.Ignored.Add(song.Path);
         Items.Remove(song); ById.Remove(song.Id); Missing.Remove(song.Id);
         queue.RemoveAll(x => x.Song == song.Id); Data.Order.RemoveAll(x => x.Song == song.Id); Cursor = queue.IndexOf(playing);
         Data.Stars.Remove(song.Id); Data.Recent.Remove(song.Id);
@@ -211,7 +214,7 @@ sealed partial class Library
         AttributesToSkip = System.IO.FileAttributes.ReparsePoint,
         MaxRecursionDepth = 64
     }).Where(Allowed);
-    public async Task<int> Import(IEnumerable<string> files, CancellationToken token = default, IProgress<int> progress = null)
+    public async Task<int> Import(IEnumerable<string> files, CancellationToken token = default, IProgress<int> progress = null, bool automatic=false)
     {
         if (Indexing) throw new InvalidOperationException("Busy");
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
@@ -222,6 +225,7 @@ sealed partial class Library
             var snapshot = Items.ToArray();
             var result = await Task.Run(async () =>
             {
+                var ignored=Data.Ignored.ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var songs = snapshot.ToDictionary(x => x.Path, StringComparer.OrdinalIgnoreCase);
                 int count = 0, skipped = 0;
                 foreach (var input in files)
@@ -232,6 +236,7 @@ sealed partial class Library
                     try
                     {
                         var path = Path.GetFullPath(input);
+                        if(automatic&&ignored.Contains(path))continue;
                         var stamp = File.GetLastWriteTimeUtc(path).Ticks;
                         songs.TryGetValue(path, out var old);
                         if (old?.Stamp == stamp) continue;
@@ -252,7 +257,9 @@ sealed partial class Library
                 return (songs: songs.Values.ToList(), skipped);
             }, token);
             token.ThrowIfCancellationRequested();
-            Items = result.songs; Reindex(); await SaveIndex(); token.ThrowIfCancellationRequested(); await CheckFiles(); token.ThrowIfCancellationRequested(); refresh(); return result.skipped;
+            Items = result.songs;
+            if(!automatic&&Data.Ignored.Count>0){var known=Items.Select(x=>x.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);Data.Ignored.RemoveAll(known.Contains);Edit(false);}
+            Reindex(); await SaveIndex(); token.ThrowIfCancellationRequested(); await CheckFiles(); token.ThrowIfCancellationRequested(); refresh(); return result.skipped;
         }
         finally { Indexing = false; }
     }

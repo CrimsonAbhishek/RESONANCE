@@ -150,6 +150,7 @@ public partial class Player : Window
     {
         var changed = track?.Key != media.Track?.Key || track?.Revision != media.Track?.Revision;
         track = media.Track; offsetKey = track?.Key;
+        verses.SetTempo(track?.Tempo??0);
         title.Text = string.IsNullOrWhiteSpace(track?.Title) ? track == null ? "Ready to listen" : "Untitled" : track.Title;
         artist.Text = string.IsNullOrWhiteSpace(track?.Artist) ? track == null ? p.Library ? "Open Library to select a track" : "Start playback in a music app" : "Unknown artist" : track.Artist;
         album.Text = track?.Album ?? "";

@@ -123,7 +123,7 @@ public partial class Player
         capsule.CornerRadius = new(big ? dh * .5 : 34);
         double size = big ? 58 * factor : 53, center = big ? 111 * factor : width * .5 - 1, cy = big ? dh * .5 - 1 : 78;
         Box(play, center - size / 2, cy - size / 2, size, size);
-        PlaybackIcon(media.Playing, big ? 26 * factor : 23);
+        PlaybackIcon(p.Library ? library.Requested : media.Playing, big ? 26 * factor : 23);
         double sep = big ? 57 * factor : 54;
         prev.Content = Glyph("prev", 21 * factor); next.Content = Glyph("next", 21 * factor);
         Box(prev, center - sep - 20 * factor, cy - 20 * factor, 40 * factor, 40 * factor); Box(next, center + sep - 20 * factor, cy - 20 * factor, 40 * factor, 40 * factor);
@@ -167,7 +167,7 @@ public partial class Player
         double size = Math.Min(width * .164, 65 * scale), cy = 49 + size * .72;
         double gap = Math.Min(width * .145, size * .83);
         Box(play, gap, cy - size * .5, size, size);
-        PlaybackIcon(media.Playing, size * .43);
+        PlaybackIcon(p.Library ? library.Requested : media.Playing, size * .43);
         Box(prev, 0, cy - 21, 40, 42); Box(next, gap * 2 + size - 36, cy - 21, 40, 42);
         double edge = width - 5, btn = Math.Min(42, width * .10);
         Box(lighting, edge - btn, cy - 21, btn, 42); Box(lyrics, edge - 2 * btn, cy - 21, btn, 42); Box(soundButton, edge - 3 * btn, cy - 21, btn, 42);

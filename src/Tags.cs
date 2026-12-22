@@ -9,6 +9,11 @@ sealed class Tags
     public BitmapSource Image { get; private set; }
     public string Origin { get; private set; } = "";
     public string Words { get; private set; }
+    public int Tempo {get;private set;}
+    void ParseTempo(string raw)
+    {
+        if(int.TryParse(raw.Trim('\0','\ufeff',' '),out int bpm)&&bpm is >=30 and <=260)Tempo=bpm;
+    }
     int priority, attempts, budget = 24 * 1024 * 1024, blocks = 4096;
     CancellationToken cancellation;
     int side;
@@ -54,6 +59,11 @@ sealed class Tags
             if (n < 1 || file.Position + n > end) break;
             string tag = Encoding.ASCII.GetString(h, 0, 4);
             if (tag is "APIC" or "USLT" && n <= Limit + 4096 && h[9] == 0) Frame(Bytes(file, n), tag == "APIC");
+            else if(tag=="TBPM" && n is >1 and <=32 && h[9]==0){
+                var field=Bytes(file,n);
+                var encoding=field[0] switch {1 when n>2&&field[1]==254=>Encoding.BigEndianUnicode,1=>Encoding.Unicode,2=>Encoding.BigEndianUnicode,_=>Encoding.UTF8};
+                ParseTempo(encoding.GetString(field,1,n-1));
+            }
             else file.Position += n;
         }
     }
@@ -77,6 +87,7 @@ sealed class Tags
                 {
                     int size = BinaryPrimitives.ReadInt32LittleEndian(b[p..]); p += 4;
                     string pair = Encoding.UTF8.GetString(b.Slice(p, size)); p += size;
+                    if (pair.StartsWith("BPM=",StringComparison.OrdinalIgnoreCase)&&size<=32)ParseTempo(pair[4..]);
                     if (pair.StartsWith("LYRICS=", StringComparison.OrdinalIgnoreCase) && size <= 262144) Words = pair[7..];
                 }
             }
@@ -94,18 +105,21 @@ sealed class Tags
             if (size == 1) size = BinaryPrimitives.ReadInt64BigEndian(Bytes(f, 8));
             if (size < f.Position - pos || size > end - pos) return;
             long stop = pos + size;
-            if (name is "moov" or "udta" or "meta" or "ilst" or "covr" or "©lyr")
+            if (name is "moov" or "udta" or "meta" or "ilst" or "covr" or "©lyr" or "tmpo")
             {
                 if (name == "meta") f.Position += 4;
                 Atoms(f, stop, name, depth + 1);
             }
-            else if (name == "data" && parent is "covr" or "©lyr")
+            else if (name == "data" && parent is "covr" or "©lyr" or "tmpo")
             {
                 long n = stop - f.Position - 8;
                 if (n is > 0 and <= Limit)
                 {
                     f.Position += 8;
                     if (parent == "covr") Cover(Bytes(f, (int)n), 3, "M4A · covr");
+                    else if(parent=="tmpo"){
+                        if(n==2&&BinaryPrimitives.ReadUInt16BigEndian(Bytes(f,2)) is var bpm && bpm is >=30 and <=260)Tempo=bpm;
+                    }
                     else if (n <= 262144) Words = Encoding.UTF8.GetString(Bytes(f, (int)n));
                 }
             }

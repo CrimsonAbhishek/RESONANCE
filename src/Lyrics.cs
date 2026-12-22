@@ -172,6 +172,14 @@ static class Lyrics
         finally { if (File.Exists(tmp)) File.Delete(tmp); }
     }
 
+    public static string StudioDraft(Track t,double seconds)
+    {
+        try{
+            string file=Path.Combine(Imports,Name(t,seconds));
+            if(File.Exists(file)&&new FileInfo(file).Length<=MaxBytes)return File.ReadAllText(file,Utf8);
+        }catch(IOException){}catch(UnauthorizedAccessException){}catch(DecoderFallbackException){}
+        return null;
+    }
     static string Tag(double at)
     {
         int ms=(int)Math.Clamp(Math.Round(1000*at),0,59999999);

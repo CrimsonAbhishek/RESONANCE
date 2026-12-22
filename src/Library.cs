@@ -60,7 +60,7 @@ sealed partial class Library : IPlaybackProvider
         this.provider = provider ?? Audius.Instance;
         refresh = update; notice = report;
         saveTimer.Tick += (_, _) => Persist();
-        ReadShelf();
+        ReadShelf();SyncFolders();
     }
     public void Snapshot(Media state)
     {
@@ -198,6 +198,7 @@ sealed partial class Library : IPlaybackProvider
             };
             source = link == null ? MediaSource.CreateFromStorageFile(file) : MediaSource.CreateFromUri(link);
             engine.Source = source; if (wantsPlay) engine.Play(); refresh();
+            try{
             if (remote != null)
             {
                 var image = await Audius.Image(remote, token);
@@ -206,7 +207,8 @@ sealed partial class Library : IPlaybackProvider
             }
             var pic = await Task.Run(() => Tags.Read(song.Path, token), token);
             if (id != generation) return;
-            current = current with { Art = pic.Image, Origin = pic.Origin, EmbeddedLyrics = pic.Words }; refresh();
+            current = current with { Art = pic.Image, Origin = pic.Origin, Tempo=pic.Tempo, EmbeddedLyrics = pic.Words }; refresh();
+            } catch(Exception ex) { if(id==generation)Diagnostic.Event("player.artwork",ex); }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)

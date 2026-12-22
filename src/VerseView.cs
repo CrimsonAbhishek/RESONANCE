@@ -76,9 +76,15 @@ class VerseView : Grid
         reading.ScrollToTop();
     }
 
+    int tempo;
+    public void SetTempo(int bpm){
+        if(tempo==bpm)return;
+        tempo=bpm;score=null;
+        if(spec.Style==11)InvalidateScene();
+    }
     int[] score;
     LyricScene Plan(int index) => new(Lines, index, spec.Size,
-        spec.Style!=11 ? spec.Style : index<0 ? 9 : (score??=Director.Score(Lines))[index], spec.Scale, spec.Reduce, spec.Quiet, spec.Ink, spec.Dpi);
+        spec.Style!=11 ? spec.Style : index<0 ? 9 : (score??=Director.Score(Lines,tempo))[index], spec.Scale, spec.Reduce, spec.Quiet, spec.Ink, spec.Dpi);
 
     void Preplan()
     {

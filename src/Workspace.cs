@@ -17,7 +17,7 @@ public partial class Workspace : Window
     bool consent;
     CancellationTokenSource scan, request;
     readonly DispatcherTimer clock = new() { Interval = TimeSpan.FromMilliseconds(250) };
-    readonly DispatcherTimer delay = new() { Interval = TimeSpan.FromMilliseconds(180) };
+    readonly DispatcherTimer delay = new() { Interval = TimeSpan.FromMilliseconds(125) };
     Button run, mix, repeat;
     readonly Slider volume = new() { Width = 85, Maximum = 1 };
     readonly SemaphoreSlim thumbnails = new(3);
@@ -106,7 +106,7 @@ public partial class Workspace : Window
         };
         SizeChanged += (_, _) =>
         {
-            Rail.Width = new(ActualWidth < 930 ? 184 : 202);
+            Rail.Width = new(ActualWidth < 825 ? 166 : ActualWidth < 930 ? 184 : 202);
             volume.Width = ActualWidth < 900 ? 54 : 85;
             int n = Math.Clamp((int)((ActualWidth - Rail.Width.Value - 50) / 206), 2, 7);
             if (Columns != n) { Columns = n; if (IsLoaded) Draw(); }
@@ -131,7 +131,7 @@ public partial class Workspace : Window
         PlayingBy.Text = db.CurrentSong is Song s ? (s.Remote != null ? "Audius · " : "") + s.Artist + "  /  " + db.Status : "Choose a track to begin";
         Thumb.Source = player.LibraryCover;
         PlayingBy.ToolTip = PlayingBy.Text;
-        if (played != db.Playing) { played = db.Playing; run.Content = player.TransportGlyph(db.Playing ? "pause" : "play"); }
+        if (played != db.Requested) { played = db.Requested; run.Content = player.TransportGlyph(db.Requested ? "pause" : "play"); }
         var duration = db.Duration;
         Seek.IsEnabled = db.CanSeek && duration > 0; Seek.Maximum = Math.Max(1, duration);
         if (!Seek.IsMouseCaptureWithin) Seek.Value = db.Position;
@@ -156,7 +156,7 @@ public partial class Workspace : Window
             pair.Value.Foreground = pair.Key == page ? Gold : Ink("#C4C6C7");
         }
         Draw(); ScrollTop();
-        if (player.AnimateWorkspace) Results.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(.45, 1, TimeSpan.FromMilliseconds(180)));
+        if (player.AnimateWorkspace) Results.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(.45, 1, TimeSpan.FromMilliseconds(125)));
     }
     void ScrollTop() { if (Results.Items.Count > 0) Results.ScrollIntoView(Results.Items[0]); }
     List<Row> rows = [];
@@ -190,12 +190,13 @@ public partial class Workspace : Window
         }
         if (page == "Folders")
         {
+            Add(Tools, db.Data.Watch?"Monitoring on":"Monitor folders",()=>{db.Data.Watch=!db.Data.Watch;db.Edit();Draw();});
             foreach (var folder in db.Data.Folders)
             {
                 var b = Add(Options, System.IO.Path.GetFileName(folder) + "  ···", () => FolderMenu(folder)); b.ToolTip = folder;
             }
             Add(Options, "Check files", async () => await db.CheckFiles());
-            all = all.Where(x => db.Missing.Contains(x.Id)); Heading.Text = "Missing files";
+            all = all.Where(x => db.Missing.Contains(x.Id)); Heading.Text = db.Missing.Count==0 ? "Folders" : $"Missing files  ·  {db.Missing.Count}";
         }
         if (page == "Discover")
         {
@@ -232,7 +233,7 @@ public partial class Workspace : Window
                     var t = g.First(); bool artist = page == "Artists";
                     string key = artist ? t.Artist : t.Album;
                     int releases = artist ? g.Select(x => x.Album).Distinct().Count() : 0;
-                    return new Tile(t, string.IsNullOrWhiteSpace(key) ? artist ? "Unknown artist" : "Singles" : key, artist ? (releases + (releases == 1 ? " release  ·  " : " releases  ·  ") + g.Count() + (g.Count() == 1 ? " track" : " tracks")) : t.Artist, g.ToList());
+                    return new Tile(t, string.IsNullOrWhiteSpace(key) ? artist ? "Unknown artist" : "Singles" : key, artist ? (releases + (releases == 1 ? " release  ·  " : " releases  ·  ") + g.Count() + (g.Count() == 1 ? " track" : " tracks")) : t.Artist + "  ·  " + g.Count() + (g.Count()==1?" track":" tracks"), g.ToList());
                 }).OrderBy(t => t.Title).ToList();
                 if (page == "Home")
                 {
@@ -278,10 +279,10 @@ public partial class Workspace : Window
             Empty.Text = page switch
             {
                 "Discover" => "Search by title or artist, or explore trending tracks.",
-                "Folders" => "No missing tracks detected.",
+                "Folders" => db.Data.Folders.Count==0?"Add a folder to follow changes while RESONANCE is open.":db.Data.Watch?"Monitoring folders while open. All tracks are available.":"No missing tracks. Turn on monitoring to follow new music.",
                 "Playlists" when playlist == "" => "Create a playlist, then use the track menu to add music.",
                 "Queue" => "Choose Play next or Add to queue from a track menu.",
-                _ => db.Items.Count == 0 ? "Bring your music here. Add files or a folder to start listening." : q != "" ? "No matching tracks." : "No tracks here yet."
+                _ => db.Items.Count == 0 ? "Bring your music here. Add files or a folder to start listening." : q != "" ? "No matches. Try a shorter title, artist or album." : "No tracks here yet."
             };
         }
     }

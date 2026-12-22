@@ -34,7 +34,7 @@ public partial class Player
         bool enough=eligible&&FillAllowed(2,source.PixelWidth,source.PixelHeight,width,height,false);
         bool match=enough&&FillAllowed(0,source.PixelWidth,source.PixelHeight,width,height,false);
         string current=full?"Full bleed":motion?"Living Canvas":"Framed";
-        string detail=!eligible?"Protected framing":!enough?"Too few pixels for this display":!match?"Wide crop would lose detail":"Fits this display";
+        string detail=!eligible?"Protected framing":!enough?"Too few pixels for this display":!match?"Cropping would lose detail":"Fits this display";
         presentationReason=$"{current} · {detail}   /   Auto selects {(match?"Fill":"Living Cinema")}";
         if(cropSource!=source||fromNetwork)cropResult=cropSource=null;
         var preview=full||cropPreview!=null?CropImage(width/height):null;

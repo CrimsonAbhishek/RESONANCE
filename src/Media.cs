@@ -12,6 +12,7 @@ record Track(string Title, string Artist, string Album, BitmapSource Art)
 {
     // A repeated track can restart the presentation while retaining its imported lyrics.
     public long Revision { get; init; }
+    public int Tempo { get; init; }
     public Listing Stream { get; init; }
     public string LocalPath { get; init; }
     public bool HasTags { get; init; } = true;
