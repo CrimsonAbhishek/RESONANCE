@@ -5,7 +5,7 @@ public partial class Player
     LivingCanvas canvasPreview;
     TextBlock artStatus, waitingArt;
     Image artPreview;
-    static string[] styles = ["Editorial", "Karaoke", "Kinetic", "Floating", "Focus and depth", "Elastic", "Orbit", "Constellation", "Cascade", "Minimal Cinema", "Dimensional"];
+    static string[] styles = ["Editorial", "Karaoke", "Kinetic", "Floating", "Focus and depth", "Elastic", "Orbit", "Constellation", "Cascade", "Minimal Cinema", "Dimensional", "Automatic Director"];
     StackPanel page;
     Edges preview;
     VerseView lyricPreview;
@@ -57,13 +57,13 @@ public partial class Player
             var button = Btn(name, name, () => Select(name), false); button.FontSize = 14; button.Height = 36; button.HorizontalContentAlignment = HorizontalAlignment.Left; button.Padding = new(16, 0, 6, 0); nav.Children.Add(button);
         }
         Select(section);
-        prefs.Closed += (_, _) => { prefs = null; preview = null; lyricPreview = null; canvasPreview = null; artStatus = null; artPreview = null; waitingArt = null; Apply(); Wake(); };
+        prefs.Closed += (_, _) => { prefs = null; preview = null; lyricPreview = null; canvasPreview = null; artStatus = null; cropPreview=null;artPreview = null; waitingArt = null; Apply(); Wake(); };
         prefs.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && !(e.OriginalSource is ComboBox cb && cb.IsDropDownOpen)) prefs.Close(); };
         prefs.ShowDialog();
     }
     void RenderSettings()
     {
-        page.Children.Clear(); preview = null; lyricPreview = null; canvasPreview = null; artStatus = null; artPreview = null; waitingArt = null;
+        page.Children.Clear(); preview = null; lyricPreview = null; canvasPreview = null; artStatus = null; cropPreview=null;artPreview = null; waitingArt = null;
         var heading = Label(section, 32, true); heading.Margin = new(0, 0, 0, 16); page.Children.Add(heading);
         void Hint(string text)
         {
@@ -119,7 +119,7 @@ public partial class Player
         void ViewArt()
         {
             var view = new Grid { Height = 156, ClipToBounds = true, Background = Panel, Margin = new(0, 2, 0, 10) };
-            artPreview = new Image { Source = activeArt, Stretch = cinema.IsVisible ? Stretch.UniformToFill : Stretch.Uniform };
+            artPreview = new Image { Source = activeArt, Stretch = Stretch.Uniform };
             view.Children.Add(artPreview);
             waitingArt = Label("   Waiting for artwork", 15); view.Children.Add(waitingArt); ShowEl(waitingArt, activeArt == null);
             page.Children.Add(view);
@@ -157,6 +157,7 @@ public partial class Player
                 break;
             case "Living Canvas":
                 CanvasPanel();
+                Pick("Direction", ["Classic","Liquid","Atmosphere","Chromatic","Nocturne"],p.Direction,x=>p.Direction=x);
                 Pick("Backdrop", ["Living Canvas", "Silver", "Soft cover", "Obsidian"], p.CanvasMode, x => p.CanvasMode = x);
                 Range("Motion speed", p.Flow, 0, 2.5, .84, x => p.Flow = x);
                 Range("Colour intensity", p.Colour, 0, 2, 1, x => p.Colour = x);
@@ -177,11 +178,23 @@ public partial class Player
                 Flag("Ambient track details", p.ShowTrack, x => p.ShowTrack = x, true);
                 Flag("Ambient lyrics", p.AmbientLyrics, x => p.AmbientLyrics = x); break;
             case "Artwork":
-                ViewArt();
+                var compare = new Grid { Height=155,Margin=new(0,0,0,12) };
+                compare.ColumnDefinitions.Add(new());compare.ColumnDefinitions.Add(new());
+                void PreviewCell(Image image,TextBlock caption,int i){
+                    var cell=new DockPanel{Background=Panel,Margin=new(0,0,8,0)};
+                    Grid.SetColumn(cell,i);caption.Margin=new(12,5,0,7);caption.Foreground=Muted;
+                    DockPanel.SetDock(caption,Dock.Bottom);cell.Children.Add(caption);cell.Children.Add(image);compare.Children.Add(cell);
+                }
+                artPreview=new Image{Stretch=Stretch.Uniform,Source=activeArt};
+                cropPreview=new Image{Stretch=Stretch.Uniform};cropNote=Label("CROP STUDY",11,true);
+                PreviewCell(artPreview,Label("FULL SLEEVE",11,true),0);PreviewCell(cropPreview,cropNote,1);
+                page.Children.Add(compare);Layout();
                 Pick("Cinema framing", CinemaNames, p.Cinema, CinemaMode);
                 Hint("Automatic preserves square covers on wide displays. Fill needs enough source pixels and permission to crop. Smaller images use Living Cinema.");
                 ActionRow("Choose album image…", ChooseImage);
-                ActionRow("Remove album override", () => Override(track, null));
+                ActionRow("Restore original artwork", () => {if(track!=null&&track.Stream==null){Override(track,null);artwork.UseOriginal(track,ArtResult);}});
+                Range("Horizontal crop",p.FocusX,0,1,.5,x=>p.FocusX=x);
+                Range("Vertical crop",p.FocusY,0,1,.5,x=>p.FocusY=x);
                 Flag("Slow movement", p.Motion, x => p.Motion = x, true);
                 Flag("Pointer parallax", p.Parallax, x => p.Parallax = x);
                 artStatus = Label(ArtInfo(), 14); artStatus.TextWrapping = TextWrapping.Wrap; artStatus.Margin = new(0, 10, 0, 20); page.Children.Add(artStatus);
@@ -203,6 +216,8 @@ public partial class Player
                 Hint("Press B to browse without switching. Playing a library track selects native playback. External mode controls Windows output volume."); break;
 
             case "Lyrics":
+                ActionRow("Open Lyric Studio", OpenStudio);
+                ActionRow("Import lyrics for this track…", ImportLyrics);
                 lyricPreview = new VerseView { Height = 164, Margin = new(0, 0, 0, 8), Background = Ink("#202126") }; lyricPreview.Reset(Sample()); page.Children.Add(lyricPreview);
                 Pick("Animation", styles, p.Style, x => p.Style = x);
                 Pick("Backdrop", ["Living Canvas", "Monochrome", "Album art", "Obsidian"], p.LyricBackdrop, x => p.LyricBackdrop = x);
@@ -290,7 +305,7 @@ public partial class Player
                 Flag("Reduced motion", p.Reduce, x => p.Reduce = x, !SystemParameters.ClientAreaAnimation);
                 Hint("Starts with your Windows preference. Turn off for animated lyrics, artwork motion and reactive lighting. This switch affects RESONANCE only.");
                 Hint("Space     Play or pause\n←  →        Previous or next\nE              Change layout\nF11          Full screen\n1 – 4         Presentation modes\nG              Player lighting\nL               Lyrics\n,                Preferences\nEsc           Leave full screen or settings"); break;
-            default: Hint("RESONANCE    /    0.12.1   ·   Polaris\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
+            default: Hint("RESONANCE    /    0.12.2   ·   Polaris\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
         }
     }
 }

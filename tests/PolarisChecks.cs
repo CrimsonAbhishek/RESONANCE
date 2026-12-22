@@ -89,14 +89,21 @@ public partial class Player
         await library.Import(new[]{"1.mp3","2.mp3","3.flac","4.m4a"}.Select(x=>Path.GetFullPath("../native/"+x)));
         library.Data.Repeat=1;library.Start(library.Items[0],library.Items);
         int transitions=0;long revision=0;var proc=Process.GetCurrentProcess();var sw=Stopwatch.StartNew();
-        for(int i=0;i<390;i++){
+        int seconds=int.Parse(Environment.GetEnvironmentVariable("RESONANCE_DURATION")??"1800");
+        var cpu=proc.TotalProcessorTime;
+        int switches=0;
+        for(int i=0;sw.Elapsed.TotalSeconds<seconds;i++){
+            if(i%90==70&&seconds-sw.Elapsed.TotalSeconds>8){
+                SwitchProvider(false);SwitchProvider(true);library.PlayAt((switches+1)%4);switches++;
+            }
             await Task.Delay(1000);
             await Refresh();
             if(track!=null&&revision!=track.Revision){transitions++;revision=track.Revision;}
-            if(i%60==5||i==389){
-                proc.Refresh();Log($"{sw.Elapsed.TotalSeconds:F0}s changes {transitions}, handles {proc.HandleCount}, private {proc.PrivateMemorySize64/1048576} MiB, working {proc.WorkingSet64/1048576} MiB");
+            if(i%60==5||sw.Elapsed.TotalSeconds>=seconds){
+                proc.Refresh();Log($"{sw.Elapsed.TotalSeconds:F0}s changes {transitions}, handles {proc.HandleCount}, private {proc.PrivateMemorySize64/1048576} MiB, working {proc.WorkingSet64/1048576} MiB CPU {(proc.TotalProcessorTime-cpu).TotalSeconds/sw.Elapsed.TotalSeconds*100/Environment.ProcessorCount:F2}% switches {switches}");
             }
         }
-        Check("endurance complete",transitions>=16&&library.Playing);
+        for(int i=0;i<20&&!library.Playing;i++)await Task.Delay(100);
+        Check("endurance complete",transitions>=80&&switches>=15&&library.Playing);
     }
 }

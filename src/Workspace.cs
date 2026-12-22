@@ -128,7 +128,7 @@ public partial class Workspace : Window
     void Tick()
     {
         PlayingTitle.Text = db.CurrentSong?.Title ?? "Your library";
-        PlayingBy.Text = db.CurrentSong is Song s ? (s.Remote != null ? "Audius · " : "") + s.Artist + "  /  " + db.State : "Choose a track to begin";
+        PlayingBy.Text = db.CurrentSong is Song s ? (s.Remote != null ? "Audius · " : "") + s.Artist + "  /  " + db.Status : "Choose a track to begin";
         Thumb.Source = player.LibraryCover;
         PlayingBy.ToolTip = PlayingBy.Text;
         if (played != db.Playing) { played = db.Playing; run.Content = player.TransportGlyph(db.Playing ? "pause" : "play"); }

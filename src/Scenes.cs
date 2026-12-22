@@ -119,7 +119,7 @@ public partial class Player
         provenance = p.Library && !value.Remote ? (track?.Origin ?? "Local") + " · " + value.Status.Replace("Windows artwork", "local") : value.Status; fromNetwork = value.Remote; SetArt(value.Art ?? track?.Art);
         if (artStatus != null) artStatus.Text = ArtInfo();
     }
-    string ArtInfo() => fromNetwork && provenance.StartsWith("Cover Art Archive") ? provenance : activeArt == null ? "Waiting for a cover. The record motif marks missing artwork." : $"{provenance}  ·  {activeArt.PixelWidth} × {activeArt.PixelHeight} pixels";
+
     void StopArt()
     {
         artProcessing?.Cancel(); artProcessing?.Dispose(); artProcessing = null;
@@ -138,7 +138,7 @@ public partial class Player
         bool transition = old != null && image != null && !Reduce;
         lastCover.Source = transition ? old : null;
         // A thumbnail that was framed must never flash across the whole display.
-        lastCinema.Source = transition && cinema.IsVisible ? old : null;
+        lastCinema.Source = transition && cinema.IsVisible ? cinema.Source : null;
         if (transition)
         {
             foreach (var previous in new[] { lastCover, lastCinema })
@@ -147,7 +147,7 @@ public partial class Player
             }
             _ = RetireArtwork(token);
         }
-        cover.Source = cinema.Source = miniature.Source = image;
+        cover.Source = miniature.Source = image;
         if (old == null || !transition) { Reveal(cover, 490); Reveal(cinema, 490); }
         else foreach (var img in new[] { cover, cinema }) { img.BeginAnimation(OpacityProperty, null); img.Opacity = 1; }
         ShowEl(noCover, image == null);
@@ -206,9 +206,13 @@ public partial class Player
         bool gallery = film && (!p.Fill || p.Cinema == 1);
         if (film) field = gallery ? 3 : 0;
         if (track?.Stream != null) field = 3;
-        bool backdropArt = !fromNetwork && activeArt != null && (film && fill || ambient && !p.AmbientCanvas || !ambient && lyric && field == 2);
+        bool qualified=activeArt!=null&&FillAllowed(0,activeArt.PixelWidth,activeArt.PixelHeight,w*dpi.DpiScaleX,h*dpi.DpiScaleY,fromNetwork);
+        if(field==2&&!qualified)field=0;
+        bool backdropArt=film?fill:(ambient||lyric)&&field==2&&qualified;
+        if(!backdropArt||lastCinema.Source is BitmapSource prev && !FillAllowed(2,prev.PixelWidth,prev.PixelHeight,w*dpi.DpiScaleX,h*dpi.DpiScaleY,fromNetwork))lastCinema.Source=null;
         bool framed = !ambient && !lyric && !backdropArt;
         bool animate = (field == 0 || field == 1) && !backdropArt && (!film || p.Fill);
+        InspectArt(w*dpi.DpiScaleX,h*dpi.DpiScaleY,backdropArt,animate);
         var ratio = activeArt is { } img ? (double)img.PixelWidth / img.PixelHeight : 1;
         signature = framed && !film && w >= 896 && h >= 525 && !p.Centered;
         ShowEl(cinema, backdropArt); ShowEl(lastCinema, backdropArt);
@@ -234,11 +238,12 @@ public partial class Player
         double limit = split ? w * .35 : big ? w * (film ? .89 : .59) : w - 54;
         double aw = Math.Min(limit, area * ratio) * (framed && !film ? p.CoverSize : 1), ah = aw / ratio;
         if (split) { ah = Math.Min(avail * .78, aw / ratio); aw = ah * ratio; }
-        if (film && activeArt != null)
+        if ((film || split) && activeArt != null)
         {
             aw = Math.Min(aw * (gallery ? .90 : 1), activeArt.PixelWidth * 1.08 / dpi.DpiScaleX); ah = aw / ratio;
         }
         if (signature) { aw = Math.Min(w * .431, (h - 140) * ratio) * p.CoverSize; ah = aw / ratio; }
+        if(activeArt!=null&&!film&&!split){aw=Math.Min(aw,activeArt.PixelWidth*1.15/dpi.DpiScaleX);ah=aw/ratio;}
         double ay = signature ? (h - ah) / 2 + 11 : split ? top + (avail - ah) / 2 : top + Math.Max(0, (area - ah) * .58);
         Box(art, signature ? w * .292 - aw / 2 : split ? w * .06 + (w * .35 - aw) / 2 : (w - aw) / 2, ay, aw, ah);
         double radius = big ? 12 : 11;

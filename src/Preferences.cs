@@ -28,7 +28,8 @@ class Preferences
     public int Schema = 11;
     public bool Centered, OnlineArtwork, ReduceFlash, ManualPalette, AmbientCanvas = true, ShowClock = true;
     public bool Library, MixAudio;
-    public int Cinema;
+    public int Cinema, Direction;
+    public double FocusX=.5, FocusY=.5;
     public int CanvasMode, LyricBackdrop, ClockPosition;
     public double Flow = .84, Colour = 1, Diffusion = .56, Depth = .77, CanvasAudio = .48, Brightness = .83, CoverSize = .94, ClockSize = 1;
     public bool Online, SavePermitted, Split, Fill = true, ShowTrack = true, AmbientLyrics, AmbientLight = true, Reverse, MonoAccent;
@@ -53,7 +54,7 @@ class Preferences
         var p = JsonSerializer.Deserialize<Preferences>(raw, options) ?? throw new FormatException();
         if (p.Displays == null || p.Displays.Any(x => x.Value == null || x.Key.Length > 1024 || string.IsNullOrWhiteSpace(x.Key))) throw new FormatException();
         if (!root.TryGetProperty("Schema", out _)) { p.OnlineArtwork = false; p.Schema = 11; }
-        if (p.Schema != 11 || p.Cinema is < 0 or > 3 || p.CanvasMode is < 0 or > 3 || p.LyricBackdrop is < 0 or > 3 || p.ClockPosition is < 0 or > 2 ||
+        if (p.Schema != 11 || p.Direction is < 0 or > 4 || p.FocusX is < 0 or > 1 || p.FocusY is < 0 or > 1 || p.Cinema is < 0 or > 3 || p.CanvasMode is < 0 or > 3 || p.LyricBackdrop is < 0 or > 3 || p.ClockPosition is < 0 or > 2 ||
             p.Flow is < 0 or > 2.5 || p.Colour is < 0 or > 2 || p.Diffusion is < 0 or > 1 || p.Depth is < 0 or > 1 ||
             p.CanvasAudio is < 0 or > 1 || p.Brightness is < .15 or > 1.3 || p.CoverSize is < .5 or > 1 || p.ClockSize is < .55 or > 1.4) throw new FormatException();
         if (document.RootElement.TryGetProperty("Thickness", out _))
@@ -66,7 +67,7 @@ class Preferences
             if (p.Desktop) p.Light = false;
         }
         Parse(p.First); Parse(p.Second);
-        if (p.Mode is < 0 or > 8 || p.Style is < 0 or > 10 || p.Quality is < 0 or > 2 || p.Shortcut is < 0 or > 2 || p.Idle is < 0 or > 120 || p.Core is < 0 or > 6 || p.Bloom is < 0 or > 40 || p.Spread is < 0 or > 120 || p.Trail is < .02 or > .8 || p.Saturation is < 0 or > 2 || p.Sensitivity is < .1 or > 4 || p.Presentation is < 0 or > 1 || p.Speed is < 0 or > 3 || p.Glow is < 0 or > 1 || p.Offset is < -30 or > 30 || p.Attack is < .005 or > 1 || p.Release is < .01 or > 3 || p.Tint is < 0 or > 1 || p.TextSize is < .7 or > 1.5 || new[] { p.Device, p.Source, p.Monitor }.Any(s => s == null || s.Length > 1000) || p.Displays.Count > 64 || p.Displays.Values.Any(d => d.Mode is < -1 or > 8 || d.Brightness is < 0 or > 1)) throw new FormatException();
+        if (p.Mode is < 0 or > 8 || p.Style is < 0 or > 11 || p.Quality is < 0 or > 2 || p.Shortcut is < 0 or > 2 || p.Idle is < 0 or > 120 || p.Core is < 0 or > 6 || p.Bloom is < 0 or > 40 || p.Spread is < 0 or > 120 || p.Trail is < .02 or > .8 || p.Saturation is < 0 or > 2 || p.Sensitivity is < .1 or > 4 || p.Presentation is < 0 or > 1 || p.Speed is < 0 or > 3 || p.Glow is < 0 or > 1 || p.Offset is < -30 or > 30 || p.Attack is < .005 or > 1 || p.Release is < .01 or > 3 || p.Tint is < 0 or > 1 || p.TextSize is < .7 or > 1.5 || new[] { p.Device, p.Source, p.Monitor }.Any(s => s == null || s.Length > 1000) || p.Displays.Count > 64 || p.Displays.Values.Any(d => d.Mode is < -1 or > 8 || d.Brightness is < 0 or > 1)) throw new FormatException();
         return p;
     }
     public static Preferences Start()

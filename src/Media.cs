@@ -329,6 +329,8 @@ sealed class Media : IDisposable
         return image;
     }
 
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BitmapSource, System.Drawing.Size[]> imageSizes = new();
+    internal static System.Drawing.Size SourceSize(BitmapSource image) => imageSizes.TryGetValue(image,out var size)?size[0]:new(image.PixelWidth,image.PixelHeight);
     internal static BitmapSource DecodeImage(byte[] bytes, int maxSide)
     {
         if (bytes is not { Length: >= 12 and <= 12582912 } || maxSide < 1) return null;
@@ -351,7 +353,7 @@ sealed class Media : IDisposable
             {
                 if (w >= h) b.DecodePixelWidth = size; else b.DecodePixelHeight = size;
             }
-            b.EndInit(); b.Freeze(); return b;
+            b.EndInit(); b.Freeze(); imageSizes.Add(b,[new(w,h)]);return b;
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or
             NotSupportedException or FormatException or ArgumentException or COMException)

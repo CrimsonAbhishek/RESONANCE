@@ -28,6 +28,7 @@ public partial class Player {
  File.WriteAllText("report.txt","");poll.Stop();p=new(){Reduce=false,Quality=1};Apply();
  var mode=Environment.GetEnvironmentVariable("RESONANCE_RUN")??"visual";
  Log($"WPF tier {RenderCapability.Tier>>16}, monitors {Screen.AllScreens.Length}");
+ if(mode=="probe"){await Library.Probe(Check);Log("PASS probe");return;}
  if(mode=="performance"){
  var art=Tags.Read(Path.GetFullPath("../native/1.mp3"),default).Image;
  media.Track=new Track("Tidal Study","Meridian Lab","Low Water",art);media.Duration=180;UpdateTrack();await Task.Delay(700);await Profile();return;

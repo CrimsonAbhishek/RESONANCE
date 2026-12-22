@@ -103,6 +103,7 @@ public partial class Player : Window
         };
         poll.Tick += async (_, _) => await Refresh();
         SizeChanged += (_, _) => Layout();
+        DpiChanged += (_,_)=>Dispatcher.InvokeAsync(Layout);
         StateChanged += (_, _) => { if (IsLoaded) Sync(); };
         PreviewMouseMove += (_, e) =>
         {
@@ -134,7 +135,7 @@ public partial class Player : Window
         credit.Foreground = Muted; credit.Margin = new(6, 0, 8, 0);
         keep = TextButton("Keep offline", KeepCopy);
         styleButton = TextButton("Style", () => { section = "Lyrics"; OpenSettings(); });
-        foreach (var item in new UIElement[] { credit, styleButton, TextButton("Import", ImportLyrics), keep }) lyricButtons.Children.Add(item);
+        foreach (var item in new UIElement[] { credit, styleButton, TextButton("Studio", OpenStudio), keep }) lyricButtons.Children.Add(item);
         lyricButtons.HorizontalAlignment = HorizontalAlignment.Center; lyricButtons.VerticalAlignment = VerticalAlignment.Bottom;
         lyricPane.Children.Add(lyricButtons); verses.Margin = new(0, 0, 0, 46);
         message.TextWrapping = TextWrapping.Wrap; message.Background = Panel; message.Padding = new(14, 9, 14, 9);

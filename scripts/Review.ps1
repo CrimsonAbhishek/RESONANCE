@@ -1,10 +1,10 @@
-param([ValidateSet("tests","visual","gallery","performance","record","soak","transport","native","stream","endurance","tour121","isolation")][string]$Mode="tests")
+param([ValidateSet("tests","visual","gallery","performance","record","soak","transport","native","probe","stream","endurance","tour121","isolation")][string]$Mode="tests",[ValidateRange(30,1440)][int]$Minutes=30)
 $ErrorActionPreference="Stop"
 $dotnet=if(Test-Path .tools/dotnet.exe){".tools/dotnet.exe"}else{"dotnet"}
-$bin="artifacts/p121/runner-$Mode"
-$dir="$PWD\artifacts\p121\$Mode"
+$bin="artifacts/p122/runner-$Mode"
+$dir="$PWD\artifacts\p122\$Mode"
 New-Item -ItemType Directory -Force $dir | Out-Null
-if($Mode -in "tests","endurance","native","performance","tour121","isolation","stream" -and !(Test-Path artifacts/p121/native/1.lrc)){python scripts/Fixtures.py; if($LASTEXITCODE){throw "Generate fixtures first"}}
+if($Mode -in "tests","endurance","native","performance","tour121","isolation","stream" -and !(Test-Path artifacts/p122/native/1.lrc)){python scripts/Fixtures.py; if($LASTEXITCODE){throw "Generate fixtures first"}}
 & $dotnet build src -c Release --no-restore -p:Review=true -o $bin
 if($LASTEXITCODE){throw "Review build failed"}
 if($Mode -in "record","transport","tour121","stream"){
@@ -15,9 +15,10 @@ if($Mode -in "record","transport","tour121","stream"){
 }
 if($Mode -eq 'tour121'){python scripts/ArtStudy.py; if($LASTEXITCODE){throw 'Art study failed'}}
 if($Mode -eq 'isolation'){
-    $tone=[System.Media.SoundPlayer]::new((Resolve-Path artifacts/p121/native/sample.wav).Path)
+    $tone=[System.Media.SoundPlayer]::new((Resolve-Path artifacts/p122/native/sample.wav).Path)
     if(Test-Path "$dir/signal"){Clear-Content "$dir/signal"}
 }
+$env:RESONANCE_DURATION=$Minutes*60
 $env:RESONANCE_RUN=$Mode
 $proc=Start-Process "$bin/RESONANCE.exe" -WorkingDirectory $dir -PassThru
 $samples=@()
@@ -32,7 +33,7 @@ try{while(!$proc.HasExited){
             if($engines){$samples+=($engines | Measure-Object CookedValue -Maximum).Maximum}
         }catch{Start-Sleep -Seconds 1}
     }else{Start-Sleep -Milliseconds 300}
-    if(!$proc.HasExited -and (Get-Date)-$proc.StartTime -gt [TimeSpan]::FromMinutes(8)){throw "Review timed out"}
+    if(!$proc.HasExited -and (Get-Date)-$proc.StartTime -gt [TimeSpan]::FromMinutes($(if($Mode -eq "endurance"){$Minutes+4}else{8}))){throw "Review timed out"}
 }}finally{if($Mode -eq 'isolation'){$tone.Stop();$tone.Dispose()}}
 Get-Content "$dir/report.txt"
 if($Mode -eq "performance"){

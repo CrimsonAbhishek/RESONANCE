@@ -44,8 +44,10 @@ sealed class ProcessMeter : IDisposable
     public ProcessMeter(Preferences p)
     {
         Attack = p.Attack; Release = p.Release;
-        _ = Task.Run(Run);
+        Finished = Task.Run(Run);
     }
+    internal Task Finished {get;}
+    int disposed;
     async Task Run()
     {
         var token = stop.Token;
@@ -58,14 +60,18 @@ sealed class ProcessMeter : IDisposable
             var args = new Prop { type = 65, length = 12, data = data };
             var iid = typeof(IAudioClient).GUID;
             Marshal.ThrowExceptionForHR(ActivateAudioInterfaceAsync(@"VAD\Process_Loopback", ref iid, ref args, callback, out op));
-            using var client = new AudioClient(await callback.Ready.Task.WaitAsync(TimeSpan.FromSeconds(5)));
-            token.ThrowIfCancellationRequested();
             using var pulse = new AutoResetEvent(false);
+            // Cancel the handoff, not the native operation. Late results are released by Completion.
+            using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);
+            limit.CancelAfter(TimeSpan.FromSeconds(5));
+            using var registration=limit.Token.Register(()=>callback.Ready.TrySetCanceled());
+            using var client = new AudioClient(await callback.Ready.Task.ConfigureAwait(false));
+            token.ThrowIfCancellationRequested();
             var wave = new WaveFormat(44100, 16, 2);
             var format = new AudioFormat(44100, 2, 2, false);
             client.Initialize(AudioClientShareMode.Shared, AudioClientStreamFlags.Loopback | AudioClientStreamFlags.EventCallback | AudioClientStreamFlags.AutoConvertPcm, 200000, 0, wave, Guid.Empty);
             client.SetEventHandle(pulse.SafeWaitHandle.DangerousGetHandle());
-            var capture = client.AudioCaptureClient;
+            using var capture = client.AudioCaptureClient;
             var buffer = new byte[44100 * 4];
             client.Start(); Running = true;
             try
@@ -105,5 +111,9 @@ sealed class ProcessMeter : IDisposable
             Marshal.FreeCoTaskMem(data);
         }
     }
-    public void Dispose() => stop.Cancel();
+    public void Dispose(){
+        if(Interlocked.Exchange(ref disposed,1)!=0)return;
+        stop.Cancel();
+        _=Finished.ContinueWith(_=>stop.Dispose(),TaskScheduler.Default);
+    }
 }

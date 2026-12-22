@@ -24,6 +24,9 @@ sealed partial class Library : IPlaybackProvider
     Track current;
     int generation;
     bool wantsPlay;
+    int timeoutMs=25000;
+    public bool Requested => wantsPlay;
+    public string Status => work!=null&&!wantsPlay&&!Playing?"Paused":State;
     public bool Connected { get; private set; }
     public void Connect() => Connected = true;
     public void Disconnect()
@@ -147,6 +150,7 @@ sealed partial class Library : IPlaybackProvider
         try
         {
             var remote = song.Remote;
+            if(remote!=null)_=WatchOpening(id,token);
             if (remote != null && !Connected) { Failed(); return; }
             if (retry) await Task.Delay(1100, token);
             var link = remote == null ? null : await provider.Resolve(remote, token);
@@ -169,6 +173,7 @@ sealed partial class Library : IPlaybackProvider
             void StateChange(Windows.Media.Playback.MediaPlaybackSession session, object args) => Notify(id, () =>
             {
                 State = engine.PlaybackSession.PlaybackState.ToString();
+                if (!wantsPlay && Playing){engine.Pause();return;}
                 if (remote == null && Playing && Data.Recent.FirstOrDefault() != song.Id)
                 {
                     Data.Recent.Remove(song.Id); Data.Recent.Insert(0, song.Id);
@@ -179,6 +184,7 @@ sealed partial class Library : IPlaybackProvider
             });
             void Ready(Engine sender, object args) => Notify(id, () =>
             {
+                if(!wantsPlay)engine.Pause();
                 if (start > 0 && start < Duration - 1 && CanSeek) engine.PlaybackSession.Position = TimeSpan.FromSeconds(start);
                 refresh();
             });
@@ -194,7 +200,6 @@ sealed partial class Library : IPlaybackProvider
             engine.Source = source; if (wantsPlay) engine.Play(); refresh();
             if (remote != null)
             {
-                _ = WatchOpening(id, token);
                 var image = await Audius.Image(remote, token);
                 if (id == generation) { current = current with { Origin = "Audius", Art = image }; refresh(); }
                 return;
@@ -220,8 +225,17 @@ sealed partial class Library : IPlaybackProvider
     {
         try
         {
-            await Task.Delay(25000, token);
-            if (id == generation && wantsPlay && !Playing && Position == 0 && State is "Opening" or "Loading" or "Buffering") Failed();
+            long last=Environment.TickCount64;
+            double previous=0;
+            while(id==generation){
+                await Task.Delay(Math.Min(500,timeoutMs/5),token);
+                if(id!=generation)return;
+                var now=Environment.TickCount64;
+                var pos=Position;
+                if(!wantsPlay || Math.Abs(pos-previous)>.01)last=now;
+                else if(now-last>=timeoutMs){Failed("Audius · connection timed out. Press Play to retry.");return;}
+                previous=pos;
+            }
         }
         catch (OperationCanceledException) { }
     }
@@ -270,7 +284,7 @@ sealed partial class Library : IPlaybackProvider
         }
         if (action != "toggle" && wantsPlay == target && Playing == target) return;
         wantsPlay = target;
-        if (engine == null) return;
+        if (engine == null){refresh();return;}
         if (target) engine.Play(); else { engine.Pause(); SavePoint(); }
     }
 }

@@ -70,7 +70,7 @@ record AlbumTones(Pigment Dominant, Pigment Counter, Pigment Shade, Pigment Glea
     public void Ramp(int[] target, Preferences p, bool monochrome)
     {
         var (x, y) = Hues(p, monochrome);
-        double s = monochrome || Mono && !p.MonoAccent && !p.ManualPalette ? 0 : p.Colour;
+        double s = monochrome || Mono && !p.MonoAccent && !p.ManualPalette ? 0 : p.Colour * (p.Direction switch { 2 => .90, 3 => 1.28, 4 => .82, _ => 1 });
         for (int row = 0; row < 2; row++)
         {
             var h = row == 0 ? x : y; var o = row == 0 ? y : x;
@@ -129,7 +129,8 @@ static class VectorField
 
 sealed class CanvasEffect : ShaderEffect
 {
-    static readonly PixelShader program = new() { UriSource = new Uri("pack://application:,,,/Canvas.ps") };
+    static readonly PixelShader[] programs = new[]{"Canvas","Liquid","Atmosphere","Chromatic","Nocturne"}
+        .Select(name => new PixelShader { UriSource = new Uri($"pack://application:,,,/{name}.ps") }).ToArray();
     static DependencyProperty Value(string name, int index) => DependencyProperty.Register(name, typeof(Point4D), typeof(CanvasEffect), new UIPropertyMetadata(new Point4D(), PixelShaderConstantCallback(index)));
     static readonly DependencyProperty terrain = RegisterPixelShaderSamplerProperty("Field", typeof(CanvasEffect), 0, SamplingMode.Bilinear);
     static readonly DependencyProperty colors = RegisterPixelShaderSamplerProperty("Pigments", typeof(CanvasEffect), 1, SamplingMode.Bilinear);
@@ -137,8 +138,12 @@ sealed class CanvasEffect : ShaderEffect
     public CanvasEffect() { }
     public CanvasEffect(BitmapSource atlas, BitmapSource ramp)
     {
-        PixelShader = program; SetValue(terrain, new ImageBrush(atlas)); SetValue(colors, new ImageBrush(ramp));
+        PixelShader = programs[0]; SetValue(terrain, new ImageBrush(atlas)); SetValue(colors, new ImageBrush(ramp));
         foreach (var dp in new[] { terrain, colors, wave, flow, light, detail }) UpdateShaderValue(dp);
+    }
+    public void SelectDirection(int index)
+    {
+        if (PixelShader != programs[index]) PixelShader = programs[index];
     }
     Point4D lastDetail;
     public void Move(double time, double aspect, double scale, double depth, double diffusion, double brightness, double low, double mid, double high, double energy, double onset)
@@ -158,7 +163,7 @@ sealed class LivingCanvas : Border
     readonly int[] start = new int[512], target = new int[512], current = new int[512];
     CanvasEffect fx;
     double previous = -1, elapsed = 1, phase = 3, step = 1, low, mid, high, volume, beat;
-    (AlbumTones, bool, bool, bool, string, string, double) last;
+    (AlbumTones, bool, bool, bool, string, string, double, int) last;
     public LivingCanvas()
     {
         IsHitTestVisible = false;
@@ -173,7 +178,7 @@ sealed class LivingCanvas : Border
     public void Paint(AlbumTones tones, Preferences p, bool mono, double now, Analyzer sound, bool settled)
     {
         if (!IsVisible || ActualWidth < 1 || ActualHeight < 1 || tones == null) return;
-        var id = (tones, mono, p.ManualPalette, p.MonoAccent, p.First, p.Second, p.Colour);
+        var id = (tones, mono, p.ManualPalette, p.MonoAccent, p.First, p.Second, p.Colour, p.Direction);
         double dt = previous < 0 ? 0 : Math.Clamp(now - previous, 0, .11); previous = now;
         bool change = id != last;
         if (change)
@@ -203,6 +208,7 @@ sealed class LivingCanvas : Border
         if (!p.Reduce) phase += dt * p.Flow * (step * (.80 + .24 * mid) + .17 * volume + .10 * low);
         if (p.Reduce && !change && previous > 0 && dt > 0 && stopped && ActualWidth == oldWidth && ActualHeight == oldHeight && lastSettings == (p.Brightness, p.Depth, p.Diffusion)) return;
         stopped = p.Reduce; oldWidth = ActualWidth; oldHeight = ActualHeight; lastSettings = (p.Brightness, p.Depth, p.Diffusion);
+        fx.SelectDirection(p.Direction);
         fx.Move(phase, ActualWidth / ActualHeight, Math.Max(1, ActualWidth / 380), p.Depth, p.Diffusion, p.Brightness, low, mid, high, volume, beat);
     }
     bool stopped;
