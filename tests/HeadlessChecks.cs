@@ -45,6 +45,14 @@ public partial class Player
             Assert(Director.Score(tempoLine,144)[0]==2&&Director.Score(tempoLine,65)[0]==9,"tempo tag changes cut without changing cue timing");
             Assert(SceneDue(.009,0,1d/96,1d/96)&&!SceneDue(.0069,0,1d/96,1d/96),"accept jittered callback but limit normal 144 Hz input");
             Assert(!SceneDue(.015,0,1d/30,1d/30),"keep idle and performance caps");
+            using var match=JsonDocument.Parse("""{"trackName":"रात","artistName":"A, B","albumName":"Collection","duration":180,"syncedLyrics":"[00:01]Test"}""");
+            var testTrack=new Track("रात (feat. B)","A","Single",null);
+            Assert(LrcLib.Score(match.RootElement,testTrack,180)>0,"featured credit and release alias");
+            Assert(LrcLib.Score(match.RootElement,testTrack with{Album="Live"},180)<0&&LrcLib.Score(match.RootElement,testTrack with{Artist="C"},180)<0,"reject different artist or live edition");
+            using var singleCredit=JsonDocument.Parse("""{"trackName":"Song","artistName":"Composer, Singer","albumName":"","duration":272,"plainLyrics":"Original fixture"}""");
+            var credit=new Track("Song","Composer","Film [Deluxe Edition]",null);
+            Assert(LrcLib.Match(singleCredit.RootElement,credit,274,false).Lines.Length==1 &&
+                LrcLib.Score(singleCredit.RootElement,credit,276)<0,"single primary credit without album, bounded duration");
             return 0;
         }catch(Exception ex){output.WriteLine("FAIL "+ex);return 1;}
     }

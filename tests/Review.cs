@@ -28,6 +28,39 @@ public partial class Player {
  File.WriteAllText("report.txt","");poll.Stop();p=new(){Reduce=false,Quality=1};Apply();
  var mode=Environment.GetEnvironmentVariable("RESONANCE_RUN")??"visual";
  Log($"WPF tier {RenderCapability.Tier>>16}, monitors {Screen.AllScreens.Length}");
+ if(mode=="hotfix"){
+ await media.Poll("Spotify.exe");
+ var spot=media.Source.Contains("Spotify",StringComparison.OrdinalIgnoreCase);
+ Log($"Spotify={spot} playing={media.Playing} seconds={media.Duration}");
+ if(spot&&media.Track is Track song){
+ p.Source=media.Source;p.Online=true;p.CanvasAudio=0;p.Light=false;
+ UpdateTrack();Present(2);Sync();
+ for(int i=0;i<80&&verses.Lines.Length==0;i++){await Task.Delay(240);await Refresh();}
+ Log($"lookup {result?.Status}, lines {verses.Lines.Length}, timed {verses.Lines.Count(x=>double.IsFinite(x.At))}");
+ await Task.Delay(600);
+ Log($"lyric index {verses.Current?.Index}, position {media.Position}");
+ byte[] Pixels(){
+ var img=new RenderTargetBitmap(160,200,96*160/living.ActualWidth,96*200/living.ActualHeight,PixelFormats.Pbgra32);
+ img.Render(living);byte[] buf=new byte[160*200*4];img.CopyPixels(buf,640,0);return buf;
+ }
+ var u=updates;var start=Pixels();var prevFrame=start;
+ int moving=0;
+ for(int i=0;i<12;i++){
+ await Task.Delay(90);var currentFrame=Pixels();
+ if(!currentFrame.SequenceEqual(prevFrame))moving++;
+ prevFrame=currentFrame;
+ }
+ Log($"updates={updates-u} reduce={p.Reduce} flow={p.Flow} visible={living.IsVisible} shader={living.Effect!=null} playing={media.Playing} range={prevFrame.Min()}..{prevFrame.Max()}");
+ Log($"changed samples {moving}/12, changed bytes {start.Zip(prevFrame).Count(pair=>pair.First!=pair.Second)}");
+ Check("external background evolves without audio analysis",moving>=10);
+ for(int direction=0;direction<=4;direction++){
+ p.Direction=direction;await Task.Delay(1150);
+ var a=Pixels();await Task.Delay(160);var b=Pixels();
+ Check("direction "+direction+" moves",!a.SequenceEqual(b));
+ }
+ p.Online=false;discovery.Clear();
+ }
+ Log("PASS hotfix");return;}
  if(mode=="probe"){await Library.Probe(Check);Log("PASS probe");return;}
  if(mode=="performance"){
  var art=Tags.Read(Path.GetFullPath("../native/1.mp3"),default).Image;

@@ -1,4 +1,4 @@
-param([ValidateSet("tests","visual","gallery","performance","record","soak","transport","native","probe","stream","endurance","tour122","isolation")][string]$Mode="tests",[ValidateRange(30,1440)][int]$Minutes=30)
+param([ValidateSet("tests","visual","gallery","performance","record","soak","transport","native","probe","hotfix","stream","endurance","tour122","isolation")][string]$Mode="tests",[ValidateRange(30,1440)][int]$Minutes=30)
 $ErrorActionPreference="Stop"
 $dotnet=if(Test-Path .tools/dotnet.exe){".tools/dotnet.exe"}else{"dotnet"}
 $bin="artifacts/p122/runner-$Mode"

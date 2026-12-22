@@ -185,6 +185,12 @@ public partial class Player
             if (p.Library) library.Snapshot(media); else await media.Poll(source);
             if (!CanFinish(request) || source != p.Source) return;
             if (track != media.Track) UpdateTrack(); else Discover();
+            // Re-arm composition after an external session resumes without a frame.
+            if(media.Playing && track?.Stream==null && living.IsVisible && !Reduce && p.Flow>0 &&
+                WindowState!=WindowState.Minimized && Now-lastScene>.35){
+                nextScene=0;
+                living.InvalidateVisual();
+            }
             var c = media.Controls;
             prev.IsEnabled = c?.IsPreviousEnabled == true; next.IsEnabled = c?.IsNextEnabled == true;
             play.IsEnabled = c?.IsPlayPauseToggleEnabled == true || (media.Playing ? c?.IsPauseEnabled == true : c?.IsPlayEnabled == true);

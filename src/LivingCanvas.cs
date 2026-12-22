@@ -148,8 +148,11 @@ sealed class CanvasEffect : ShaderEffect
     Point4D lastDetail;
     public void Move(double time, double aspect, double scale, double depth, double diffusion, double brightness, double low, double mid, double high, double energy, double onset)
     {
-        double phi = time * .20;
-        SetValue(wave, new Point4D(.135 * Math.Sin(phi) + .022 * Math.Sin(phi * 1.87), .135 * Math.Cos(phi * .72) + .018 * Math.Cos(phi * 1.33), .15 * Math.Cos(phi * .56), .128 * Math.Sin(phi * .85)));
+        // Independent slow currents keep the field moving even with a silent meter.
+        double phi = time * .39;
+        depth *= 1 + .095 * Math.Sin(time*.217);
+        diffusion *= 1 + .13 * Math.Sin(time*.169 + 1.4);
+        SetValue(wave, new Point4D(.135 * Math.Sin(phi) + .031 * Math.Sin(phi * 1.87), .135 * Math.Cos(phi * .72) + .018 * Math.Cos(phi * 1.33), .15 * Math.Cos(phi * .56), .128 * Math.Sin(phi * .85)));
         SetValue(flow, new Point4D(.153 * Math.Sin(phi * .63 + 2), .114 * Math.Cos(phi * .89 + .5), (.12 + .21 * depth + .037 * low) * (1 - .43 * diffusion), .17 + .24 * depth + .042 * mid));
         SetValue(light, new Point4D(brightness * (.96 + .055 * energy + .04 * low), .11 * depth + .028 * onset + .025 * mid, .002 * high, .12 * Math.Sin(phi * .92) + .033 * mid));
         var dimensions = new Point4D(Math.Clamp(Math.Sqrt(aspect) * .79, .47, 1.03), Math.Clamp(.77 / Math.Sqrt(aspect), .39, 1.10), 5.8 - 3.4 * diffusion, scale);
@@ -205,7 +208,7 @@ sealed class LivingCanvas : Border
         low = Smooth(low, m.Bass, .13); mid = Smooth(mid, m.Mid, .22); high = Smooth(high, m.High, .28);
         volume = Smooth(volume, m.Energy, .18); beat = Smooth(beat, p.ReduceFlash ? 0 : m.Pulse, .17);
         step += ((settled ? .38 : 1) - step) * (1 - Math.Exp(-dt / .55));
-        if (!p.Reduce) phase += dt * p.Flow * (step * (.80 + .24 * mid) + .17 * volume + .10 * low);
+        if (!p.Reduce) phase += dt * p.Flow * (step * (1.03 + .24 * mid) + .17 * volume + .10 * low);
         if (p.Reduce && !change && previous > 0 && dt > 0 && stopped && ActualWidth == oldWidth && ActualHeight == oldHeight && lastSettings == (p.Brightness, p.Depth, p.Diffusion)) return;
         stopped = p.Reduce; oldWidth = ActualWidth; oldHeight = ActualHeight; lastSettings = (p.Brightness, p.Depth, p.Diffusion);
         fx.SelectDirection(p.Direction);

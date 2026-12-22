@@ -193,7 +193,7 @@ sealed class Media : IDisposable
         long version = Interlocked.Read(ref watch.Version);
         bool changed = version != readVersion;
         var incoming = Track;
-        if (changed || Environment.TickCount64 - lastCheck > 15000 || lastArt != null && decoded != DecodeSize)
+        if (changed || Track == null || Environment.TickCount64 - lastCheck > (string.IsNullOrWhiteSpace(Track.Artist) || string.IsNullOrWhiteSpace(Track.Title) || string.IsNullOrWhiteSpace(Track.Album) ? 3000 : 15000) || lastArt != null && decoded != DecodeSize)
         {
             var info = await source.TryGetMediaPropertiesAsync().AsTask(token).WaitAsync(token);
             token.ThrowIfCancellationRequested();
@@ -208,7 +208,7 @@ sealed class Media : IDisposable
                 return;
             }
             if (!manager.GetSessions().Any(s => s.Equals(source))) { Detach(); return; }
-            incoming = new Track(Clean(info.Title), Clean(info.Artist), Clean(info.AlbumTitle), artwork);
+            incoming = new Track(Clean(info.Title), Clean(string.IsNullOrWhiteSpace(info.Artist) ? info.AlbumArtist : info.Artist), Clean(info.AlbumTitle), artwork);
             lastCheck = Environment.TickCount64;
         }
 
@@ -221,6 +221,8 @@ sealed class Media : IDisposable
         var rate = playback.PlaybackRate is > 0 and <= 8 ? playback.PlaybackRate.Value : 1;
         double start = time.StartTime.TotalSeconds;
         double end = time.EndTime.TotalSeconds;
+        if (end <= start && time.MaxSeekTime.TotalSeconds > start && time.MaxSeekTime.TotalSeconds - start <= 3600)
+            end = time.MaxSeekTime.TotalSeconds;
         double raw = time.Position.TotalSeconds;
         bool different = Track == null || !ReferenceEquals(incoming, Track) && incoming.Key != Track.Key;
         bool restarted = changed && !different && raw - start < 1.5 && Position > 2 &&

@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Threading;
 
@@ -29,20 +30,40 @@ sealed class LrcLib : ILyricProvider
     static string Field(JsonElement x, string name) => x.ValueKind == JsonValueKind.Object &&
         x.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
 
+    static readonly Regex Feature = new(@"\s*[\(\[]\s*(?:feat\.?|ft\.?|featuring)\s+([^\)\]]+)[\)\]]\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+    static readonly Regex Edition = new(@"\b(?:live|remaster\w*|acoustic|deluxe|edition|cover|remix|karaoke|version|instrumental|sped|slowed|reprise|unplugged)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+    static string[] Credits(string title,string artist)
+    {
+        var guest=Feature.Match(title);
+        if(guest.Success)artist+=", "+guest.Groups[1].Value;
+        return Regex.Split(artist,@"(?i)\s*(?:[,;&]|\s+(?:feat\.?|ft\.?|featuring|with|x|and)\s+)\s*")
+            .Select(Canon).Where(x=>x.Length>0).Distinct().ToArray();
+    }
     internal static int Score(JsonElement x, Track t, double seconds)
     {
         if (x.ValueKind != JsonValueKind.Object || !double.IsFinite(seconds) ||
             !x.TryGetProperty("duration", out var duration) || duration.ValueKind != JsonValueKind.Number ||
             !duration.TryGetDouble(out var d) || !double.IsFinite(d) || d <= 0 || Math.Abs(d - seconds) > 3) return -1;
-        string title = Canon(t.Title);
-        if (title == "" || title != Canon(Field(x, "trackName")) || !ProviderRules.Artists(t.Artist, Field(x, "artistName"))) return -1;
+        string name=Field(x,"trackName"), artist=Field(x,"artistName");
+        string title=Canon(Feature.Replace(t.Title,""));
+        if(title=="" || title!=Canon(Feature.Replace(name,"")) || string.IsNullOrWhiteSpace(artist))return -1;
+        var left=Credits(t.Title,t.Artist);
+        var right=Credits(name,artist);
+        if(left.Length==0||right.Length==0||left[0]!=right[0])return -1;
+        bool complete=left.ToHashSet().SetEquals(right);
+        bool extraCredits=left.Length==1 && right.Length>1 && right.Length<=5;
+        if(!complete && (Math.Min(left.Length,right.Length)!=1 || Math.Abs(d-seconds)>(extraCredits?2.1:1)))return -1;
         var album = Canon(t.Album);
         var other = Canon(Field(x, "albumName"));
-        // Reject a different known release, including remasters, live takes and deluxe versions.
-        if (album.Length > 0 && other.Length > 0 && album != other) return -1;
+        // Permit release aliases only with complete credits and tight duration agreement.
+        if(album.Length>0 && other.Length>0 && album!=other &&
+            (!complete || Math.Abs(d-seconds)>1 || Edition.IsMatch(t.Album) || Edition.IsMatch(Field(x,"albumName"))))return -1;
         bool confirmed = album.Length > 0 && album == other;
-        if (!confirmed && Math.Abs(d - seconds) > 1.65) return -1;
-        return 80 + (confirmed ? 15 : 0) + (Field(x, "syncedLyrics").Length > 0 ? 4 : 0) - (int)Math.Round(Math.Abs(d - seconds));
+        if(!confirmed && !(extraCredits && other.Length==0 && (Field(x,"syncedLyrics").Length>0||Field(x,"plainLyrics").Length>0))
+            && (!complete || Math.Abs(d-seconds)>1.65))return -1;
+        return (complete?80:70) + (confirmed ? 15 : 0) + (Field(x, "syncedLyrics").Length > 0 ? 4 : 0) - (int)Math.Round(Math.Abs(d - seconds));
     }
 
     internal static LookupResult Match(JsonElement root, Track track, double duration, bool cacheable)
@@ -54,6 +75,7 @@ sealed class LrcLib : ILyricProvider
         if (candidates.Length == 0) return Miss("No lyrics available");
         if (ranked.Length == 0) return Miss("No reliable match for this version");
         var best = ranked[0];
+        if(best.score<80 && ranked.Length>1)return Miss("Ambiguous artist credits");
         if (ranked.Skip(1).Any(v => Canon(Field(v.x, "albumName")) != Canon(Field(best.x, "albumName")) &&
                 (Canon(track.Album).Length == 0 || v.score == best.score) ||
                 v.score == best.score && (Field(v.x, "syncedLyrics") != Field(best.x, "syncedLyrics") ||
@@ -79,12 +101,23 @@ sealed class LrcLib : ILyricProvider
         string[] paths = album.Length > 0
             ? ["get?" + query + album + "&duration=" + (int)Math.Round(seconds), "search?" + query]
             : ["search?" + query];
+        string primary=Regex.Split(t.Artist,@"(?i)[,;&]|\s+(?:feat\.?|ft\.?|featuring|with|x)\s+")[0].Trim();
+        string simplified=Feature.Replace(t.Title,"").Trim();
+        if(primary.Length>0 && simplified.Length>0 && (primary!=t.Artist || simplified!=t.Title))
+            paths=[..paths,"search?track_name="+Uri.EscapeDataString(simplified)+"&artist_name="+Uri.EscapeDataString(primary)];
+        if(simplified.Length>=4 && paths.Length<3)
+            paths=[..paths,"search?track_name="+Uri.EscapeDataString(simplified)];
+        LookupResult plain=null;
         LookupResult last = new([], "No lyrics available", Miss: true);
         foreach (string path in paths)
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, "https://lrclib.net/api/" + path);
             req.Headers.UserAgent.ParseAdd($"{ProviderRules.Application} ({contact})");
-            using var res = await lane.Send(http, req, token).ConfigureAwait(false);
+            HttpResponseMessage response;
+            try{response=await lane.Send(http,req,token).ConfigureAwait(false);}
+            catch(Exception ex) when(plain!=null && !token.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException){return plain;}
+            using var res=response;
+            if(plain!=null&&!res.IsSuccessStatusCode)return plain;
             if ((int)res.StatusCode is 429 or 503)
                 return new([], "LRCLIB is rate limiting requests · retry later", RetryAfter: lane.Remaining);
             bool canSave = ProviderRules.MayCache(res);
@@ -100,9 +133,13 @@ sealed class LrcLib : ILyricProvider
             using var doc = JsonDocument.Parse(await res.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false));
             token.ThrowIfCancellationRequested();
             last = Match(doc.RootElement, t, seconds, canSave);
-            if (last.Lines.Length > 0 || last.Status == "Instrumental recording") return last;
+            if(last.Status=="Instrumental recording")return last;
+            if(last.Lines.Length>0){
+                if(double.IsFinite(last.Lines[0].At))return last;
+                plain??=last;
+            }
         }
-        return last;
+        return plain??last;
     }
 }
 
@@ -184,7 +221,7 @@ sealed class Discovery(ILyricProvider provider, TimeProvider time = null)
             return;
         }
         if (!online) { set(new([], "Offline · no local lyrics")); return; }
-        if (duration <= 0) { set(new([], "Waiting for the track duration")); return; }
+        if (duration < 1) { set(new([], "Waiting for the track duration")); return; }
         set(new([], "Searching LRCLIB…"));
         LookupResult answer;
         try
@@ -197,7 +234,7 @@ sealed class Discovery(ILyricProvider provider, TimeProvider time = null)
         {
             string problem = ex is HttpRequestException or TaskCanceledException
                 ? "Offline · check your connection" : "Lyrics could not be read";
-            answer = new([], problem, RetryAfter: TimeSpan.FromSeconds(30));
+            answer = new([], problem, RetryAfter: TimeSpan.FromSeconds(6));
         }
         if (token.IsCancellationRequested) return;
         now = clock.GetUtcNow();
@@ -206,7 +243,7 @@ sealed class Discovery(ILyricProvider provider, TimeProvider time = null)
             // At most two automatic recovery attempts. Manual requests still honor the service lane.
             if (++failures <= 2)
             {
-                double delay = Math.Max(failures == 1 ? 30 : 120, wait.TotalSeconds);
+                double delay = Math.Max(failures == 1 ? 6 : 30, wait.TotalSeconds);
                 if (delay < (DateTimeOffset.MaxValue - now).TotalSeconds - 1) recheck = now.AddSeconds(delay);
             }
         }

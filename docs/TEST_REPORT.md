@@ -1,3 +1,9 @@
+# 0.12.3 · Background and Spotify lyrics hotfix
+
+The existing Canvas shaders now move and diffuse independently of audio analysis. Incomplete session tags refresh sooner. LRCLIB handles featured credits, narrowly matched release differences and bounded retry delays. Plain text stays untimed.
+
+Windows checks passed with 26 offline assertions and 133 regression PASS lines. The explicit Review.ps1 hotfix mode queries LRCLIB for the active Spotify session and samples the rendered Canvas. Live playback returned 30 plain lines on one track and 37 timed lines on another. All five directions moved with audio response disabled. The following notes cover the earlier baseline.
+
 # Director’s Cut 0.12.2 · Windows verification
 
 The starting tree was clean. The checked-out branch, origin and PR #1 matched 272fac8d7b041d7df529ed1e55dbb3b514fc911b. The previous suite logged 14 offline checks and 134 regression PASS lines. Local checkpoint checkpoint/0.12.1-before-directors-cut preserves that revision. This update continues on polaris/0.12.0. The versioned release remains subject to visual approval.
