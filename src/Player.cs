@@ -63,6 +63,9 @@ public partial class Player : Window
     [STAThread]
     static void Main(string[] args)
     {
+#if REVIEW
+        if(args.Contains("--headless")){Environment.ExitCode=Headless();return;}
+#endif
         if (args.Contains("--portable")) Preferences.Root = Path.Combine(AppContext.BaseDirectory, "UserData");
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
 #if REVIEW
@@ -89,8 +92,8 @@ public partial class Player : Window
             if (Height > SystemParameters.WorkArea.Height) { Height = SystemParameters.WorkArea.Height; Top = SystemParameters.WorkArea.Top; }
             Layout(); Schedule(true);
             SystemEvents.SessionSwitch += Session; SystemEvents.PowerModeChanged += Power;
-            #if REVIEW
-            if (Environment.GetEnvironmentVariable("RESONANCE_RUN") is not ("stream" or "native" or "endurance" or "performance"))
+#if REVIEW
+            if (Environment.GetEnvironmentVariable("RESONANCE_RUN") is not ("isolation" or "tour121" or "stream" or "native" or "endurance" or "performance"))
 #endif
             await Refresh();
 #if REVIEW
@@ -145,25 +148,29 @@ public partial class Player : Window
     void UpdateTrack()
     {
         var changed = track?.Key != media.Track?.Key || track?.Revision != media.Track?.Revision;
-        track = media.Track; offsetKey=track?.Key;
+        track = media.Track; offsetKey = track?.Key;
         title.Text = string.IsNullOrWhiteSpace(track?.Title) ? track == null ? "Ready to listen" : "Untitled" : track.Title;
         artist.Text = string.IsNullOrWhiteSpace(track?.Artist) ? track == null ? p.Library ? "Open Library to select a track" : "Start playback in a music app" : "Unknown artist" : track.Artist;
         album.Text = track?.Album ?? "";
         foreach (var t in new[] { title, artist, album }) t.ToolTip = t.Text;
         if (changed) { discovery.Stop(); StopArt(); }
-        manual = track?.Stream==null?LoadOverride(track):null;
-        provenance = manual != null ? "Album override" : p.Library ? track?.Origin??"Local" : "Windows session"; fromNetwork = track?.Stream!=null; SetArt(manual ?? track?.Art); Layout(); Discover();
+        ++coverRequest;
+        manual = null;
+        pendingOverride = track != null && track.Stream == null && File.Exists(ImageFile(track));
+        if (pendingOverride) _ = ReadOverride(track, coverRequest);
+        provenance = manual != null ? "Album override" : p.Library ? track?.Origin ?? "Local" : "Windows session"; fromNetwork = track?.Stream != null; SetArt(manual ?? track?.Art); Layout(); Discover();
     }
-    bool Tagged=>track!=null && track.HasTags && !string.IsNullOrWhiteSpace(track.Artist)&&!string.IsNullOrWhiteSpace(track.Title);
+    bool Tagged => track != null && track.Stream == null && track.HasTags && !string.IsNullOrWhiteSpace(track.Artist) && !string.IsNullOrWhiteSpace(track.Title);
     void Discover(bool force = false)
     {
         if (closing || locked || suspended) return;
-        if(track?.Stream!=null){
-            if(force||result?.Status!="Audius · lyrics unavailable")Receive(new([],"Audius · lyrics unavailable"));
+        if (track?.Stream != null)
+        {
+            if (force || result?.Status != "Audius · lyrics unavailable") Receive(new([], "Audius · lyrics unavailable"));
             return;
         }
-        _ = discovery.Request(track, media.Duration, p.Online&&Tagged, Receive, force, media.Source);
-        if (manual == null) _ = artwork.Request(track, media.Duration, media.DecodeSize, p.OnlineArtwork&&Tagged, ArtResult, false, media.Source);
+        _ = discovery.Request(track, media.Duration, p.Online && Tagged, Receive, force, media.Source);
+        if (!pendingOverride && manual == null) _ = artwork.Request(track, media.Duration, media.DecodeSize, p.OnlineArtwork && Tagged, ArtResult, false, media.Source);
     }
     void Receive(LookupResult r)
     {
@@ -212,7 +219,7 @@ public partial class Player : Window
     {
         if (!(action switch { "prev" => prev, "next" => next, "seek" => (Control)seek, _ => play }).IsEnabled) return;
         if (Inactive) return; int captured = epoch; var sourceId = p.Source;
-        if (p.Library) { library.Command(action,value); await Refresh(); return; }
+        if (p.Library) { library.Command(action, value); await Refresh(); return; }
         var error = await media.Send(action, value);
         if (!CanFinish(captured) || p.Source != sourceId) return;
         if (!string.IsNullOrEmpty(error)) Notice(error);

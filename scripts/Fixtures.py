@@ -6,7 +6,7 @@ import subprocess, shutil
 
 root=Path(__file__).resolve().parents[1]
 ff=str(root/'artifacts/tour/ffmpeg.exe') if (root/'artifacts/tour/ffmpeg.exe').exists() else shutil.which('ffmpeg')
-out=root/'artifacts/p12/native'
+out=root/'artifacts/p121/native'
 out.mkdir(parents=True,exist_ok=True)
 def run(*args):
     subprocess.run([ff,'-hide_banner','-loglevel','error','-y',*args],cwd=out,check=True)

@@ -1,4 +1,4 @@
-# Polaris · 0.12.0 product scope
+# Polaris · 0.12.1 product scope
 
 Free MIT Windows x64 desktop music player with three paths. Indexed local media works offline. Eligible public Audius streams require explicit network consent. External sessions remain optional. The library, playback deck and full player share the same Windows-native playback clock.
 

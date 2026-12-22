@@ -34,15 +34,18 @@ public partial class Player
         browser.Width=770;browser.Height=565;browser.Go("Songs");await Task.Delay(400);Shot((FrameworkElement)browser.Content,"Narrow");
         browser.Close();Override(track,null);
         p.Light=true;p.Mode=4;Present(1);ToggleFull();Activate();await Task.Delay(1300);
-        Log($"Full {root.ActualWidth} x {root.ActualHeight} loopback {sound.Meter.Rms:F5}");
+        Log($"Capture {sound.Status}");Log($"Full {root.ActualWidth} x {root.ActualHeight} loopback {sound.Meter.Rms:F5}");
         Shot(root,"Living");Check("small fallback",activeArt?.PixelWidth==300&&living.IsVisible&&!cinema.IsVisible);
-        Command("play");await Until(()=>!media.Playing,"pause");var pause=library.Position;await Task.Delay(300);Check("pause stable",Math.Abs(library.Position-pause)<.1);
+        Command("pause");Command("pause");await Until(()=>!media.Playing,"pause");var pause=library.Position;await Task.Delay(300);Check("pause stable",Math.Abs(library.Position-pause)<.1);
         Command("seek",6);await Until(()=>Math.Abs(library.Position-6)<.35,"seek");
-        Command("play");await Until(()=>library.Position>6.4,"resume");
+        Command("play");Command("play");await Until(()=>library.Position>6.4,"resume");
         Lyrics.StoreImport(track,"[00:00]Low tide\n[00:05]The water turns to gold",media.Duration);Discover(true);
         Present(2);await Task.Delay(850);Shot(root,"Words");Check("local lyric load",result?.Lines.Length==2);
         Present(1);Override(track,Path.GetFullPath("2.png"));CinemaMode(2);await Task.Delay(1150);Wake();await Task.Delay(250);Shot(root,"Fill");
         Check("manual fill",cinema.IsVisible&&activeArt?.PixelWidth==3200&&LoadOverride(track)?.PixelHeight==1800);
+        Override(track,Path.GetFullPath("2.png"));Override(track,null);
+        await Task.Delay(300);Check("manual decode cancelled",manual==null&&activeArt?.PixelWidth==300);
+        Override(track,Path.GetFullPath("2.png"));await Until(()=>manual?.PixelWidth==3200,"reselected override");
         CinemaMode(1);await Task.Delay(750);Shot(root,"Original");Override(track,null);CinemaMode(0);
         Command("next");await Until(()=>library.Cursor==1&&track?.Art?.PixelWidth==3200&&media.Playing,"next embedded");
         await Task.Delay(1100);Shot(root,"Embedded");Command("prev");await Until(()=>library.Cursor==0&&track?.Art?.PixelWidth==300&&media.Playing,"previous");
@@ -64,6 +67,18 @@ public partial class Player
         library.Command("seek",8);await Task.Delay(450);library.Stop();library.Edit();await library.Flush();
         library=new Library(()=>{},Notice);
         library.Command("play",0);await Until(()=>library.Playing&&library.Position>7,"opt-in bookmark restored");
+        library.Command("toggle",0);await Until(()=>!library.Playing,"toggle pauses");
+        library.Command("toggle",0);await Until(()=>library.Playing,"toggle resumes");
+        library.Stop();
+        var broken=Path.Combine(Preferences.Root,"bad.mp3");File.WriteAllBytes(broken,[1,2,3,4,5,6]);
+        var bad=new Song(broken,"Invalid","Fixture","",0);
+        library.Items.Add(bad);library.ById[bad.Id]=bad;
+        library.Start(bad,[bad]);await Until(()=>library.State.StartsWith("Cannot play"),"damaged audio fails safely");
+        File.Delete(broken);
+        library.PlayAt(0);await Until(()=>library.State.StartsWith("Cannot play"),"missing track fails safely");
+        library.Start(library.Items[0],library.Items);SwitchProvider(false);SwitchProvider(true);
+        await Task.Delay(400);Check("source switch cancels pending playback",!library.Playing);
+        library.PlayAt(0);await Until(()=>library.Playing,"recovered after source switch");
         Log("PASS native complete");
     }
 }

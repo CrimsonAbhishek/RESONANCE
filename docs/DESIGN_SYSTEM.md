@@ -41,4 +41,10 @@ Headings and role names remain quiet in preference pages. Use the living preview
 
 ## Library
 
-The workspace uses the same Segoe family and dark controls as the player. A 202 DIP rail contracts to 173 on narrow windows. The main grid uses two to seven columns, 62 DIP track rows, warm gold selection and a 96 DIP deck. Artwork stays aspect-correct. Missing covers use type or a music glyph. Keyboard Enter plays a selected row. The dark search field retains a visible focus outline. The window opens independently from the active playback source.
+The workspace uses the same Segoe family and dark controls as the player. A 202 DIP rail contracts to 184 on narrow windows. The main grid uses two to seven columns, 68 DIP track rows, warm gold selection and a 96 DIP deck. Artwork stays aspect-correct. Missing covers use type or a music glyph. Keyboard Enter plays a selected row. The dark search field retains a visible focus outline. The window opens independently from the active playback source. Artist tiles crop a local cover into a circle. Album tiles retain the full rectangle. On navigation a 180 ms opacity change settles the list. Reduced motion skips that transition.
+
+## Cinema and live motion
+
+Automatic framing compares source and physical viewport dimensions. It accepts up to 6% source shortfall along either axis and must retain at least 76% of the cropped axis. Explicit Fill relaxes the crop rule. The source-size and provenance gates still apply. Gallery uses a static album wash, while Living Cinema places the sleeve over the evolving colour field with a 1.08× display-pixel enlargement ceiling. Keep the foreground image out of diffusion passes.
+
+The field combines displaced samples with a diagonal shoulder of light and a softer secondary colour region. Reduced flash removes onset accents and scales the other envelopes. Editorial introduces the second phrase from the opposite direction, keeps context dimmer and allows a longer handoff after punctuation when timing permits.

@@ -32,6 +32,8 @@ sealed class Sound : IDisposable
     }
 
     Stream stream;
+    ProcessMeter isolated;
+    long nextProcess;
     MMDevice device;
     long nextCheck, retryAfter;
     bool useDefaultBuffer;
@@ -80,6 +82,19 @@ sealed class Sound : IDisposable
 
     public void Sync(Preferences p, bool active)
     {
+        bool own = p.Library && !p.MixAudio && active;
+        if (!own && isolated != null) { Stop(); nextProcess = 0; }
+        if (own)
+        {
+            if (stream != null) Stop();
+            if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348)) { Status = "Process audio unavailable · select Windows mix"; return; }
+            if (isolated?.Failed == true) { Stop(); nextProcess = Environment.TickCount64 + 30000; }
+            if (Environment.TickCount64 < nextProcess) { Status = "Process audio unavailable · select Windows mix"; return; }
+            isolated ??= new ProcessMeter(p);
+            System.Threading.Volatile.Write(ref isolated.Attack, p.Attack); System.Threading.Volatile.Write(ref isolated.Release, p.Release);
+            Meter = isolated.Meter; Status = isolated.Running ? "RESONANCE only" : "Connecting to RESONANCE audio"; Format = "44100 Hz · stereo";
+            return;
+        }
         try
         {
             if (Id != p.Device)
@@ -158,6 +173,7 @@ sealed class Sound : IDisposable
 
     void Stop()
     {
+        if (isolated != null) { isolated.Dispose(); isolated = null; Meter = new(); }
         var old = stream;
         stream = null;
         Format = "";

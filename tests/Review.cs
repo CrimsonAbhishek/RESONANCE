@@ -32,6 +32,8 @@ public partial class Player {
  var art=Tags.Read(Path.GetFullPath("../native/1.mp3"),default).Image;
  media.Track=new Track("Tidal Study","Meridian Lab","Low Water",art);media.Duration=180;UpdateTrack();await Task.Delay(700);await Profile();return;
  }
+ if(mode=="tour121"){await Tour121();return;}
+ if(mode=="isolation"){await Isolation();return;}
  if(mode=="endurance"){await Endurance();return;}
  if(mode=="stream"){await StreamCheck();return;}
  if(mode=="native"){await NativeCheck();return;}
@@ -118,7 +120,7 @@ public partial class Player {
  }
  p.Mode=0;p.Light=false;Sync();Ambient(true);await Task.Delay(670);Shot(root,"14-Ambient");p.AmbientLyrics=true;Layout();SetLyrics(v);position=3;await Task.Delay(350);Shot(root,"15-Ambient-lyrics");
  Ambient(false);Log("PASS visual complete");
- }catch(Exception e){Log(e.ToString());}
+ }catch(Exception e){Log("FAIL "+e.ToString());Environment.ExitCode=1;}
  finally{Close();}
  }
  static Verse[] Study()=>Lyrics.Parse("[00:00]The last train disappears\n[00:01]Shadows turn to gold\n[00:02]<00:02>A <00:02.4>quiet <00:03>kind <00:03.3>of <00:03.6>light\n[00:04]Morning at the waterline\n[00:06]Before the city wakes");
@@ -288,7 +290,7 @@ public partial class Player {
  Log($"{name} {ActualWidth:F0}x{ActualHeight:F0} {spans.Count} callbacks p50={spans[spans.Count/2]:F2} p95={spans[(int)(spans.Count*.95)]:F2} p99={spans[(int)(spans.Count*.99)]:F2}ms CPU={(process.TotalProcessorTime-cpu).TotalSeconds/interval*100/Environment.ProcessorCount:F2}% working={process.WorkingSet64/1048576}MiB dispatcher-alloc={(GC.GetAllocatedBytesForCurrentThread()-memory)/1024/interval:F0}KiB/s");
  Log($"  render inputs={inputs-input}, accepted={updates-applied}, gen0={GC.CollectionCount(0)-gc}, desktop DWM frames={end.frame-timing.frame}, refreshes={end.refresh-timing.refresh}, late={end.late-timing.late}, rate={end.rate}/{end.denominator}");
  }
- Topmost=true;Activate();await SampleFrames("Compact paused",3200);
+ Topmost=true;Activate();await SampleFrames("Compact paused",3200);media.Playing=true;positionAt=Now;await SampleFrames("Compact active",3400);
  media.Playing=true;positionAt=Now;
  Switch();Sync();if(Environment.GetEnvironmentVariable("RESONANCE_COMPARE_CLOCKS")=="1"){Atmosphere(false);compareRate=true;try{await CompareClocks(SampleFrames);}finally{compareRate=false;Sync();}}
  await SampleFrames("Signature balanced",4800);p.Quality=2;Sync();await SampleFrames("Signature quality",3500);p.Quality=1;Sync();p.Desktop=true;p.Mode=0;p.Suppress=false;Sync();Log($"Overlay count {halos.Count}");await SampleFrames("Desktop overlay",5200);
@@ -333,14 +335,14 @@ public partial class Player {
  var test=new Media();await test.Poll("");
  foreach(var id in test.Sources){
  await test.Poll(id);if(test.Track?.Title!=key)continue;
- foreach(var cmd in new[]{"play","play","next","prev","seek"}){
+ foreach(var cmd in new[]{"play","play","pause","pause","toggle","toggle","next","prev","seek"}){
  await test.Poll(id);if(test.Track?.Title!=key)break;
- await test.Send(cmd,12);await Task.Delay(270);
+ var reason=await test.Send(cmd,12);if(reason!="")Log(cmd+" "+reason);await Task.Delay(360);
  }
  break;
  }
  ctl.IsEnabled=false;
- Check("private transport",string.Join(",",events)=="Play,Pause,Next,Previous,seek12");
- File.AppendAllText("report.txt","private SMTC callbacks "+string.Join(",",events)+"\n");
+ Log("private SMTC callbacks "+string.Join(",",events));test.Dispose();
+ Check("private transport",string.Join(",",events)=="Play,Pause,Play,Pause,Next,Previous,seek12");
  }
 }

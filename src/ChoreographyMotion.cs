@@ -10,7 +10,11 @@ internal sealed partial class LyricScene
     {
         if (Index < 1 || still || quiet || Overflow || Silent || style == 1 || (style == 2 && timed) ||
             Math.Min(previousSpan, Span) < .46) return 0;
-        return Math.Min(style is 3 or 9 ? .44 : style==0 ? .32 : .26, Math.Min(previousSpan, Span) * .18);
+        double window = Math.Min(previousSpan, Span);
+        // Leave a longer beat between clauses when both cues have room for it.
+        bool stop = previous?.TrimEnd() is { Length: > 0 } phrase && ".!?؟।۔…".Contains(phrase[^1]);
+        double length = style is 3 or 9 ? .44 : style == 0 ? .34 : .26;
+        return Math.Min(length + (stop && window > 2 ? .055 : 0), window * .18);
     }
 
     // Wipes use complementary regions on adjacent scene surfaces. Quieter modes
@@ -116,7 +120,7 @@ internal sealed partial class LyricScene
                 {
                     case 0:
                         y = part.Clearance * .86 * k;
-                        x = part.Secondary ? 0 : .036 * width * k;
+                        x = part.Secondary ? 0 : (part.Sequence == 0 ? .033 : -.021) * width * k;
                         break;
                     case 1:
                         // The active word is readable from the first source timestamp.

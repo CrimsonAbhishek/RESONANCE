@@ -7,9 +7,11 @@ record Listing(string Key, string ArtistId, string Title, string Artist, string 
 {
     public Song Song() => new("", Title, Artist, Version, Seconds) { Remote = this };
 }
+record BrowseResult(List<Listing> Tracks, int Fetched);
+record CollectionHit(string Id, string Name);
 interface IOnlineMusic
 {
-    Task<List<Listing>> Browse(string query, string artist, CancellationToken token);
+    Task<BrowseResult> Page(string query, string kind, string key, int offset, CancellationToken token);
     Task<Uri> Resolve(Listing track, CancellationToken token);
 }
 sealed class Audius : IOnlineMusic
@@ -43,6 +45,19 @@ sealed class Audius : IOnlineMusic
     }
     static async Task<JsonDocument> Get(string path, CancellationToken token)
     {
+        for (int attempt = 0; ; attempt++)
+        {
+            try { return await Read(path, token); }
+            catch (Exception ex) when (attempt == 0 && !token.IsCancellationRequested && Transient(ex))
+            {
+                await Task.Delay(850, token);
+            }
+        }
+    }
+    internal static bool Transient(Exception ex) => ex is OperationCanceledException ||
+        ex is HttpRequestException h && (!h.StatusCode.HasValue || (int)h.StatusCode.Value is 408 or 500 or 502 or 504);
+    static async Task<JsonDocument> Read(string path, CancellationToken token)
+    {
         using var req = new HttpRequestMessage(HttpMethod.Get, Api + path + (path.Contains('?') ? "&" : "?") + "app_name=RESONANCE");
         req.Headers.UserAgent.ParseAdd(ProviderRules.Application);
         using var response = await lane.Send(api, req, token);
@@ -50,20 +65,51 @@ sealed class Audius : IOnlineMusic
         response.EnsureSuccessStatusCode();
         return JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(token));
     }
-    public async Task<List<Listing>> Browse(string query, string artist, CancellationToken token)
+    public async Task<List<CollectionHit>> Collections(string query, bool albums, CancellationToken token)
     {
-        string path = artist != null && Id(artist) ? $"users/{artist}/tracks?limit=32" : string.IsNullOrWhiteSpace(query) ?
-            "tracks/trending?limit=32" : "tracks/search?limit=32&query=" + Uri.EscapeDataString(query.Trim());
-        using var doc = await Get(path, token);
-        return doc.RootElement.GetProperty("data").EnumerateArray().Take(32).Select(Parse)
-            .Where(t => t != null && (artist == null || artist == t.ArtistId)).DistinctBy(t => t.Key).ToList();
+        using var doc = await Get((albums ? "search/full" : "users/search") + "?limit=24&query=" + Uri.EscapeDataString(query.Trim()), token);
+        var data = doc.RootElement.GetProperty("data");
+        if (albums) data = data.GetProperty("albums");
+        List<CollectionHit> hits = [];
+        foreach (var item in data.EnumerateArray().Take(24))
+        {
+            if (albums && (!Is(item, "is_album", JsonValueKind.True) || !Is(item, "is_private", JsonValueKind.False))) continue;
+            string id = Field(item, "id"), title = Field(item, albums ? "playlist_name" : "name");
+            var person = albums ? item.GetProperty("user") : item;
+            string handle = Field(person, "handle");
+            if (Id(id) && title.Length is > 0 and < 181 && handle.Length is > 0 and < 65 && !(title + handle).Any(char.IsControl))
+                hits.Add(new(id, title + "  ·  @" + handle));
+        }
+        return hits;
     }
+    public async Task<BrowseResult> Page(string query, string kind, string key, int offset, CancellationToken token)
+    {
+        if (offset is < 0 or >= 320) throw new ArgumentOutOfRangeException(nameof(offset));
+        string path = kind switch
+        {
+            "artist" when Id(key) => $"users/{key}/tracks?",
+            "related" when Id(key) => $"tracks/{key}/related?",
+            "album" when Id(key) => $"playlists/{key}/tracks?",
+            "songs" when string.IsNullOrWhiteSpace(query) => "tracks/trending?",
+            "songs" => "tracks/search?query=" + Uri.EscapeDataString(query.Trim()) + "&",
+            _ => throw new ArgumentException("Invalid search")
+        };
+        // Album track lists can ignore offset. Keep one bounded ordered response.
+        int size = kind == "album" ? 320 : 32;
+        using var doc = await Get(path + $"limit={Math.Min(100, size)}&offset={offset}", token);
+        var raw = doc.RootElement.GetProperty("data").EnumerateArray().Take(size).ToArray();
+        return new(raw.Select(Parse).Where(t => t != null && (kind != "artist" || key == t.ArtistId))
+            .DistinctBy(t => t.Key).ToList(), raw.Length);
+    }
+    internal static bool SameTrack(Listing item, Listing track) => item != null && item.Key == track.Key && item.ArtistId == track.ArtistId &&
+        item.Title == track.Title && item.Seconds == track.Seconds && item.Handle == track.Handle && item.Version == track.Version;
+
     public async Task<Uri> Resolve(Listing track, CancellationToken token)
     {
         if (!Id(track.Key)) throw new InvalidDataException();
         using var doc = await Get("tracks/" + track.Key, token);
         var item = Parse(doc.RootElement.GetProperty("data"));
-        if (item == null || item.Key != track.Key || item.ArtistId != track.ArtistId || item.Title != track.Title || item.Seconds != track.Seconds)
+        if (!SameTrack(item, track))
             throw new InvalidDataException("Track changed or unavailable");
         return new Uri(Api + "tracks/" + item.Key + "/stream?app_name=RESONANCE");
     }

@@ -164,7 +164,7 @@ public partial class Player
                 Range("Depth", p.Depth, 0, 1, .77, x => p.Depth = x);
                 Range("Brightness", p.Brightness, .15, 1.3, .83, x => p.Brightness = x);
                 Range("Audio response", p.CanvasAudio, 0, 1, .48, x => p.CanvasAudio = x);
-                Hint("Responds to all sounds on the selected Windows output during playback. Set to zero for independent motion.");
+                Hint("Follows your audio analysis source. Set to zero for independent motion.");
                 Flag("Custom palette", p.ManualPalette, x => p.ManualPalette = x);
                 Swatch("First colour", p.First, "#ED8559", x => p.First = x);
                 Swatch("Second colour", p.Second, "#52C4B9", x => p.Second = x);
@@ -179,20 +179,21 @@ public partial class Player
             case "Artwork":
                 ViewArt();
                 Pick("Cinema framing", CinemaNames, p.Cinema, CinemaMode);
+                Hint("Automatic preserves square covers on wide displays. Fill needs enough source pixels and permission to crop. Smaller images use Living Cinema.");
                 ActionRow("Choose album image…", ChooseImage);
-                ActionRow("Remove album override", () => Override(track,null));
+                ActionRow("Remove album override", () => Override(track, null));
                 Flag("Slow movement", p.Motion, x => p.Motion = x, true);
                 Flag("Pointer parallax", p.Parallax, x => p.Parallax = x);
                 artStatus = Label(ArtInfo(), 14); artStatus.TextWrapping = TextWrapping.Wrap; artStatus.Margin = new(0, 10, 0, 20); page.Children.Add(artStatus);
                 Sub("OPTIONAL ONLINE ARTWORK");
                 Flag("Look up larger covers", p.OnlineArtwork, x =>
                 {
-                    p.OnlineArtwork = x && ConfirmWith(prefs, "Find high-resolution artwork?", "Send album, artist, title and duration to MusicBrainz using the app’s developer contact. Cover Art Archive and Internet Archive receive a release ID. Your session cover stays in place when uncertain.", "Enable");
+                    p.OnlineArtwork = x && ConfirmWith(prefs, "Find high-resolution artwork?", "Send album, artist, title and duration to MusicBrainz using the public repository URL. Cover Art Archive and Internet Archive receive a release ID. Your session cover stays in place when uncertain.", "Enable");
                     if (!p.OnlineArtwork) artwork.Clear();
                     Dispatcher.InvokeAsync(RenderSettings);
                 });
-                ActionRow("Use the original Windows cover", () => { if (track != null) artwork.UseOriginal(track, ArtResult); });
-                if (p.OnlineArtwork) ActionRow("Check this cover again", () => { if (Tagged && manual==null && !Inactive) _ = artwork.Request(track, media.Duration, media.DecodeSize, true, ArtResult, true, media.Source); });
+                ActionRow(p.Library ? "Use original file artwork" : "Use the original Windows cover", () => { if (track != null) artwork.UseOriginal(track, ArtResult); });
+                if (p.OnlineArtwork) ActionRow("Check this cover again", () => { if (Tagged && manual == null && !Inactive) _ = artwork.Request(track, media.Duration, media.DecodeSize, true, ArtResult, true, media.Source); });
                 ActionRow("Clear artwork memory", () => { artwork.Clear(); if (track != null) artwork.UseOriginal(track, ArtResult); }); break;
             case "Music sources":
                 ActionRow("RESONANCE Library", OpenLibrary);
@@ -214,10 +215,11 @@ public partial class Player
                     Dispatcher.InvokeAsync(RenderSettings);
                 });
                 Range("Default offset (s)", p.Offset, -30, 30, 0, x => p.Offset = x, .1);
-                if(track!=null && track.Stream==null){
-                    var key=track.Key;
-                    Range("This track (s)",library.Data.Offsets.GetValueOrDefault(key,p.Offset),-30,30,p.Offset,x=>{library.Data.Offsets[key]=x;library.Edit(false);},.1);
-                    ActionRow("Use default timing",()=>{library.Data.Offsets.Remove(key);library.Edit(false);RenderSettings();});
+                if (track != null && track.Stream == null)
+                {
+                    var key = track.Key;
+                    Range("This track (s)", library.Data.Offsets.GetValueOrDefault(key, p.Offset), -30, 30, p.Offset, x => { library.Data.Offsets[key] = x; library.Edit(false); }, .1);
+                    ActionRow("Use default timing", () => { library.Data.Offsets.Remove(key); library.Edit(false); RenderSettings(); });
                 }
                 Hint("Positive values advance the lyric. Karaoke only highlights words with supplied timestamps. The preview uses original test text.");
                 ActionRow("Clear provider copies", () => Confirm("Remove saved provider copies and turn off automatic saving? Imported files will be kept.", () =>
@@ -248,9 +250,10 @@ public partial class Player
                 Sub("EDGES");
                 Flag("Top", p.Top, x => p.Top = x, true); Flag("Bottom", p.Bottom, x => p.Bottom = x, true); Flag("Left", p.Left, x => p.Left = x, true); Flag("Right", p.Right, x => p.Right = x, true); break;
             case "Audio analysis":
+                Pick("Local playback", new[] { "RESONANCE only", "Windows mix" }, p.MixAudio ? 1 : 0, x => { p.MixAudio = x == 1; sound.Dispose(); });
                 var devices = Sound.Devices();
                 Pick("Output", devices.Values.ToArray(), Array.IndexOf(devices.Keys.ToArray(), p.Device), x => p.Device = devices.Keys.ElementAt(x));
-                Hint("Reactive effects analyze the entire output, including other apps. No audio is stored. Current status · " + sound.Status + (sound.Format.Length > 0 ? " · " + sound.Format : ""));
+                Hint("Local isolation needs Windows build 20348+. External sessions and Windows mix include other apps. Audius analysis stays off. No audio is stored. Current status · " + sound.Status + (sound.Format.Length > 0 ? " · " + sound.Format : ""));
                 Range("Attack (s)", p.Attack, .01, 1, .04, x => p.Attack = x);
                 Range("Release (s)", p.Release, .01, 3, .35, x => p.Release = x); break;
             case "Displays":
@@ -287,7 +290,7 @@ public partial class Player
                 Flag("Reduced motion", p.Reduce, x => p.Reduce = x, !SystemParameters.ClientAreaAnimation);
                 Hint("Starts with your Windows preference. Turn off for animated lyrics, artwork motion and reactive lighting. This switch affects RESONANCE only.");
                 Hint("Space     Play or pause\n←  →        Previous or next\nE              Change layout\nF11          Full screen\n1 – 4         Presentation modes\nG              Player lighting\nL               Lyrics\n,                Preferences\nEsc           Leave full screen or settings"); break;
-            default: Hint("RESONANCE    /    0.12.0   ·   Polaris\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
+            default: Hint("RESONANCE    /    0.12.1   ·   Polaris\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
         }
     }
 }

@@ -143,9 +143,10 @@ sealed partial class Library
             Lists = Data.Lists.ToDictionary(x => x.Key, x => x.Value.ToList())
         });
     }
-    public void Edit(bool redraw = true) { saveTimer.Stop(); saveTimer.Start(); if (redraw) Changed?.Invoke(); }
+    public void Edit(bool redraw = true) { if (lifetime.IsCancellationRequested) return; saveTimer.Stop(); saveTimer.Start(); if (redraw) Changed?.Invoke(); }
     public Task Flush() { if (saveTimer.IsEnabled) Persist(); return pending; }
-    public void Close() { Stop(); Flush().GetAwaiter().GetResult(); }
+    readonly CancellationTokenSource lifetime = new();
+    public void Close() { if (lifetime.IsCancellationRequested) return; lifetime.Cancel(); Stop(); Flush().GetAwaiter().GetResult(); }
     public bool Playlist(string oldName, string name)
     {
         name = name?.Trim();
@@ -168,8 +169,8 @@ sealed partial class Library
     public async Task CheckFiles()
     {
         var songs = Items.ToArray();
-        Missing = await Task.Run(() => songs.Where(x => !File.Exists(x.Path)).Select(x => x.Id).ToHashSet());
-        Changed?.Invoke();
+        var missing = await Task.Run(() => songs.Where(x => !File.Exists(x.Path)).Select(x => x.Id).ToHashSet());
+        if (!lifetime.IsCancellationRequested) { Missing = missing; Changed?.Invoke(); }
     }
     public async Task<int> Relocate(string oldFolder, string dest)
     {
@@ -191,6 +192,7 @@ sealed partial class Library
                 }
                 return changes;
             });
+            if (lifetime.IsCancellationRequested) return 0;
             if (moved.Count != 0)
             {
                 Items = Items.Select(s => moved.TryGetValue(s.Id, out var path) ? s with { Path = path, Stamp = 0 } : s).ToList();
@@ -212,6 +214,8 @@ sealed partial class Library
     public async Task<int> Import(IEnumerable<string> files, CancellationToken token = default, IProgress<int> progress = null)
     {
         if (Indexing) throw new InvalidOperationException("Busy");
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
+        token = linked.Token; token.ThrowIfCancellationRequested();
         Indexing = true;
         try
         {
@@ -248,7 +252,7 @@ sealed partial class Library
                 return (songs: songs.Values.ToList(), skipped);
             }, token);
             token.ThrowIfCancellationRequested();
-            Items = result.songs; Reindex(); await SaveIndex(); await CheckFiles(); refresh(); return result.skipped;
+            Items = result.songs; Reindex(); await SaveIndex(); token.ThrowIfCancellationRequested(); await CheckFiles(); token.ThrowIfCancellationRequested(); refresh(); return result.skipped;
         }
         finally { Indexing = false; }
     }

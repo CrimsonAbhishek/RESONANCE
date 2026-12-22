@@ -27,7 +27,7 @@ class Preferences
     public static string Cache => Path.Combine(Root, "Lyrics");
     public int Schema = 11;
     public bool Centered, OnlineArtwork, ReduceFlash, ManualPalette, AmbientCanvas = true, ShowClock = true;
-    public bool Library;
+    public bool Library, MixAudio;
     public int Cinema;
     public int CanvasMode, LyricBackdrop, ClockPosition;
     public double Flow = .84, Colour = 1, Diffusion = .56, Depth = .77, CanvasAudio = .48, Brightness = .83, CoverSize = .94, ClockSize = 1;

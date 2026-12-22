@@ -25,7 +25,7 @@ internal sealed partial class LyricScene
         {
             case 0: // Editorial • pull quote with a sliding wash and a serif turn
                 {
-                    var ph = Plan(2, variant ? .58 : .40);
+                    var ph = Plan(2, text.IndexOfAny(['—', ',', '،', '।']) >= 0 ? .52 : variant ? .61 : .40);
                     Place(previous, .032, .015, .84, .157, .375, Face.Medium, opacity: .56, context: true);
                     Stroke(.043, .201, .16, .201, .87, Math.Clamp(unit * .023, 1, 3));
                     Inset(.025, .242, variant ? .62 : .77, .266, .075);
@@ -35,9 +35,9 @@ internal sealed partial class LyricScene
                     {
                         string lead = ph[0].Read(text).TrimEnd();
                         string turn = ph[1].Read(text).TrimStart();
-                        Place(lead, .034, .211, .93, .305, variant ? 1.12 : .95, Face.Heavy, mask: true);
+                        Place(lead, .034, .211, .93, .305, lead.Length < turn.Length ? 1.22 : .98, Face.Heavy, mask: true);
                         Place(turn, variant ? .145 : .074, .517, variant ? .81 : .887, .274,
-                            variant ? .95 : 1.05, Face.Italic, order: 1, inColor: true, mask: true);
+                            turn.Length < lead.Length ? 1.18 : .96, Face.Italic, order: 1, inColor: true, mask: true);
                     }
                     Place(next, .032, .833, .90, .154, .40, Face.Medium, opacity: .64, context: true);
                     break;

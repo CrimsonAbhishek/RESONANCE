@@ -1,3 +1,11 @@
+# Engineering decisions · Polaris 0.12.1
+
+- Keep WPF, NAudio and the native MediaPlayer backend. Use the [Windows process-loopback interface](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/) to isolate local audio on supported builds. Keep explicit Windows mix support. Session app IDs do not uniquely identify playback processes.
+- Preserve [Audius](https://docs.audius.co/api/) as the opt-in catalogue. Only public tracks with confirmed access can start. The provider controls territory, opt-outs and access. Successful playback on the test connection establishes no blanket availability in India. No account or confidential provider key is shipped. Keep synchronized visualizations and lyric lookup off for these streams.
+- [Jamendo authentication](https://developer.jamendo.com/v3.0/authentication) requires a registered private client ID. Its [API terms](https://devportal.jamendo.com/api_terms_of_use) restrict credential sharing and define noncommercial use. [SoundCloud API terms](https://developers.soundcloud.com/docs/api/terms-of-use) restrict competing on-demand aggregation without explicit licensing. Neither path demonstrated permission to ship this keyless player and provide full-track availability in India. No integrations or sample credentials were added.
+- Retain conservative MusicBrainz release matching. Use one short Retry-After retry, otherwise keep the local sleeve. The [Apple Search API overview](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/) describes promotional use conditions. No blanket permission was established for use as a replacement fullscreen visualizer cover.
+- Keep one render subscription. A 144 Hz callback cadence does not divide evenly into 60 Hz. The balanced gate now accepts more active callbacks to avoid waiting for a third refresh. Use the lower performance preset while gaming. Report accepted elapsed intervals separately from actual presentation.
+
 # Engineering decisions · Symphony
 
 ## Preserve the product

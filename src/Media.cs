@@ -12,11 +12,11 @@ record Track(string Title, string Artist, string Album, BitmapSource Art)
 {
     // A repeated track can restart the presentation while retaining its imported lyrics.
     public long Revision { get; init; }
-    public Listing Stream {get;init;}
-    public string LocalPath {get;init;}
-    public bool HasTags {get;init;}=true;
-    public string Origin {get;init;}
-    public string EmbeddedLyrics {get;init;}
+    public Listing Stream { get; init; }
+    public string LocalPath { get; init; }
+    public bool HasTags { get; init; } = true;
+    public string Origin { get; init; }
+    public string EmbeddedLyrics { get; init; }
     public string Key => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
         Encoding.UTF8.GetBytes(Title + "\0" + Artist + "\0" + Album)));
 }
@@ -279,6 +279,7 @@ sealed class Media : IDisposable
             var allowed = state.Controls;
             if (allowed == null) return "This player exposes no playback controls.";
             bool pause = state.PlaybackStatus == State.Playing;
+            if ((action == "play" && pause) || (action == "pause" && state.PlaybackStatus == State.Paused)) return "";
             if (action == "seek")
             {
                 if (!double.IsFinite(value) || Duration <= 0 || !allowed.IsPlaybackPositionEnabled)
@@ -293,9 +294,11 @@ sealed class Media : IDisposable
                 "prev" when allowed.IsPreviousEnabled => session.TrySkipPreviousAsync(),
                 "next" when allowed.IsNextEnabled => session.TrySkipNextAsync(),
                 "seek" => session.TryChangePlaybackPositionAsync(TimeSpan.FromSeconds(value + start).Ticks),
-                "play" when pause && allowed.IsPauseEnabled => session.TryPauseAsync(),
-                "play" when !pause && allowed.IsPlayEnabled => session.TryPlayAsync(),
-                "play" when allowed.IsPlayPauseToggleEnabled => session.TryTogglePlayPauseAsync(),
+                "pause" when allowed.IsPauseEnabled => session.TryPauseAsync(),
+                "play" when allowed.IsPlayEnabled => session.TryPlayAsync(),
+                "toggle" when pause && allowed.IsPauseEnabled => session.TryPauseAsync(),
+                "toggle" when !pause && allowed.IsPlayEnabled => session.TryPlayAsync(),
+                "toggle" when allowed.IsPlayPauseToggleEnabled => session.TryTogglePlayPauseAsync(),
                 _ => null
             };
             if (operation == null) return "This action is unavailable in the selected player.";

@@ -24,7 +24,7 @@ public partial class Workspace : Window
     readonly Dictionary<Guid, BitmapSource> cache = [];
     public static readonly DependencyProperty ColumnsProperty = DependencyProperty.Register("Columns", typeof(int), typeof(Workspace), new PropertyMetadata(4));
     public int Columns { get => (int)GetValue(ColumnsProperty); set => SetValue(ColumnsProperty, value); }
-    static string Time(double t) => TimeSpan.FromSeconds(Math.Max(0, t)).ToString(t >= 3600 ? @"h\:mm\:ss" : @"m\:ss");
+    static string Time(double t) => t >= 86400 ? $"{Math.Floor(t / 3600):N0} h" : TimeSpan.FromSeconds(Math.Max(0, t)).ToString(t >= 3600 ? @"h\:mm\:ss" : @"m\:ss");
     sealed record Row(Song Song, int Position, string Title, string Subtitle, bool Starred, bool Missing, bool Current)
     {
         public string Index => Current ? "▸" : (Position + 1).ToString("00");
@@ -81,7 +81,7 @@ public partial class Workspace : Window
         mix = ToolIcon(Transport, "\uE8B1", "Shuffle", db.Mix);
         Button control(string id, string help, Action a) { var b = owner.TransportButton(id, help, a); Transport.Children.Add(b); return b; }
         control("prev", "Previous", () => Command("prev"));
-        run = control("play", "Play or pause", () => Command("play")); run.Tag = "circle"; run.Background = Brushes.WhiteSmoke; run.Foreground = Brushes.Black; run.Width = run.Height = 42;
+        run = control("play", "Play or pause", () => Command("toggle")); run.Tag = "circle"; run.Background = Brushes.WhiteSmoke; run.Foreground = Brushes.Black; run.Width = run.Height = 42;
         control("next", "Next", () => Command("next"));
         repeat = ToolIcon(Transport, "\uE8EE", "Repeat", () => { db.Data.Repeat = (db.Data.Repeat + 1) % 3; db.Edit(); });
         ToolIcon(Right, "\uE8FD", "Queue", () => Go("Queue"));
@@ -91,14 +91,22 @@ public partial class Workspace : Window
         Seek.AddHandler(Mouse.PreviewMouseUpEvent, new MouseButtonEventHandler((_, _) => db.Command("seek", Seek.Value)), true);
         Seek.PreviewKeyUp += (_, e) => { if (e.Key is Key.Left or Key.Right or Key.Home or Key.End) db.Command("seek", Seek.Value); };
         Results.MouseDoubleClick += (_, e) => { if (Ancestor<Button>(e.OriginalSource as DependencyObject) == null && Ancestor<ListBoxItem>(e.OriginalSource as DependencyObject)?.DataContext is Row row) Play(row); };
-        Results.KeyDown += (_, e) => { if (Results.SelectedItem is Row r && e.Key == Key.Enter) { Play(r); e.Handled = true; } };
-        Find.TextChanged += (_, _) => { Hint.Visibility = Find.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; delay.Stop(); if (page != "Discover") delay.Start(); };
+        Results.KeyDown += (_, e) => { if (Results.SelectedItem is Row r && e.Key == Key.Enter && Ancestor<Button>(e.OriginalSource as DependencyObject) == null) { Play(r); e.Handled = true; } };
+        Find.TextChanged += (_, _) => { Hint.Visibility = Find.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; delay.Stop(); if (page == "Discover") { ResetSearch(); Message.Text = ""; Draw(); } else delay.Start(); };
         delay.Tick += (_, _) => { delay.Stop(); Draw(); };
-        Find.KeyDown += (_, e) => { if (e.Key == Key.Enter && page == "Discover") Search(); };
-        KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
+        Find.KeyDown += (_, e) => { if (e.Key == Key.Enter && page == "Discover") { delay.Stop(); Search(); e.Handled = true; } };
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape) Close();
+            else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { Find.Focus(); Find.SelectAll(); e.Handled = true; }
+            else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.Space or Key.Right or Key.Left && !Find.IsKeyboardFocusWithin)
+            {
+                Command(e.Key == Key.Space ? "toggle" : e.Key == Key.Right ? "next" : "prev"); e.Handled = true;
+            }
+        };
         SizeChanged += (_, _) =>
         {
-            Rail.Width = new(ActualWidth < 930 ? 173 : 202);
+            Rail.Width = new(ActualWidth < 930 ? 184 : 202);
             volume.Width = ActualWidth < 900 ? 54 : 85;
             int n = Math.Clamp((int)((ActualWidth - Rail.Width.Value - 50) / 206), 2, 7);
             if (Columns != n) { Columns = n; if (IsLoaded) Draw(); }
@@ -106,7 +114,7 @@ public partial class Workspace : Window
         Loaded += async (_, _) => { Go("Home"); clock.Start(); await db.CheckFiles(); };
         db.Changed += OnChange;
         clock.Tick += (_, _) => Tick();
-        Closed += (_, _) => { scan?.Cancel(); request?.Cancel(); clock.Stop(); delay.Stop(); db.Changed -= OnChange; };
+        Closed += (_, _) => { scan?.Cancel(); request?.Cancel(); request?.Dispose(); request = null; consent = false; clock.Stop(); delay.Stop(); db.Changed -= OnChange; };
     }
     static T Ancestor<T>(DependencyObject o) where T : DependencyObject
     {
@@ -122,6 +130,7 @@ public partial class Workspace : Window
         PlayingTitle.Text = db.CurrentSong?.Title ?? "Your library";
         PlayingBy.Text = db.CurrentSong is Song s ? (s.Remote != null ? "Audius · " : "") + s.Artist + "  /  " + db.State : "Choose a track to begin";
         Thumb.Source = player.LibraryCover;
+        PlayingBy.ToolTip = PlayingBy.Text;
         if (played != db.Playing) { played = db.Playing; run.Content = player.TransportGlyph(db.Playing ? "pause" : "play"); }
         var duration = db.Duration;
         Seek.IsEnabled = db.CanSeek && duration > 0; Seek.Maximum = Math.Max(1, duration);
@@ -139,7 +148,7 @@ public partial class Workspace : Window
     }
     internal void Go(string destination)
     {
-        request?.Cancel(); request?.Dispose(); request=null; Find.Clear(); Message.Text = ""; subset = null; group = ""; playlist = ""; page = destination;
+        ResetSearch(); Find.Clear(); Message.Text = ""; subset = null; group = ""; playlist = ""; page = destination;
         Hint.Text = page == "Discover" ? "Search Audius and press Enter" : "Search tracks, artists or albums";
         foreach (var pair in pages)
         {
@@ -147,6 +156,7 @@ public partial class Workspace : Window
             pair.Value.Foreground = pair.Key == page ? Gold : Ink("#C4C6C7");
         }
         Draw(); ScrollTop();
+        if (player.AnimateWorkspace) Results.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(.45, 1, TimeSpan.FromMilliseconds(180)));
     }
     void ScrollTop() { if (Results.Items.Count > 0) Results.ScrollIntoView(Results.Items[0]); }
     List<Row> rows = [];
@@ -158,7 +168,7 @@ public partial class Workspace : Window
         Tick(); Options.Children.Clear(); Tools.Children.Clear();
         bool tiles = group == "" && page is "Albums" or "Artists" or "Playlists" or "Home";
         Feature.Visibility = Visibility.Collapsed;
-        Heading.Text = group == "" ? (page=="Recent" ? "Recently played" : page) : group;
+        Heading.ToolTip = null; Heading.Text = group == "" ? (page == "Recent" ? "Recently played" : page) : group;
         if (group != "") Add(Tools, "Back", () => Go(page));
         Kicker.Text = page == "Discover" ? "POWERED BY AUDIUS" : page == "Queue" ? $"{db.Queue.Count}   IN QUEUE" : page == "Playlists" ? $"{db.Data.Lists.Count}   PLAYLISTS" : $"{db.Items.Count:N0}   TRACKS    /    {(int)db.Items.Sum(x => x.Seconds) / 60} MIN";
         Empty.Text = ""; Empty.Visibility = Visibility.Collapsed;
@@ -190,10 +200,14 @@ public partial class Workspace : Window
         if (page == "Discover")
         {
             Add(Tools, "Trending", () => { Find.Clear(); Search(); });
-            Add(Tools, "Search", () => Search(), true);
+            Add(Tools, "Search songs", () => Search(), true);
+            Add(Options, "Artists", () => Search("artists")); Add(Options, "Albums", () => Search("albums"));
+            if (pageTitle != "") { Heading.Text = pageTitle; Heading.ToolTip = pageTitle; }
+            if (more) Add(Options, "Load more", () => Search(scope, parentId, pageTitle, true), true);
+            if (db.Connected) Add(Options, "Disconnect", Disconnect);
             Add(Options, "API terms", () => Link("https://audius.co/documents/ApiTerms.pdf"));
             Add(Options, "Privacy", () => Link("https://audius.co/documents/PrivacyPolicy.pdf"));
-            if (!consent) Message.Text = "Search sends your query to Audius. Artwork and streams use Audius network nodes. Review the terms and privacy policy before connecting.";
+            if (!consent && !db.Connected) Message.Text = "Search sends your query to Audius. Artwork and streams use Audius network nodes. Review the terms and privacy policy before connecting.";
         }
         if (page == "Playlists")
         {
@@ -205,11 +219,11 @@ public partial class Workspace : Window
             }
         }
         if (page == "Queue") Add(Tools, db.Data.Restore ? "Resume on" : "Resume off", () => { db.Data.Restore = !db.Data.Restore; db.Edit(); });
-        var filtered = Match(all, q);
+        var filtered = page == "Discover" ? all : Match(all, q);
         if (tiles)
         {
             List<Tile> groups;
-            if (page == "Playlists") groups = db.Data.Lists.Where(k => k.Key.Contains(q, StringComparison.OrdinalIgnoreCase) || Match(ByIds(k.Value), q).Any()).Select(k => new Tile(ByIds(k.Value).FirstOrDefault(), k.Key, k.Value.Count + (k.Value.Count==1?" track":" tracks"), ByIds(k.Value), k.Key)).ToList();
+            if (page == "Playlists") groups = db.Data.Lists.Where(k => k.Key.Contains(q, StringComparison.OrdinalIgnoreCase) || Match(ByIds(k.Value), q).Any()).Select(k => new Tile(ByIds(k.Value).FirstOrDefault(), k.Key, k.Value.Count + (k.Value.Count == 1 ? " track" : " tracks"), ByIds(k.Value), k.Key)).ToList();
             else
             {
                 var albums = filtered.GroupBy(x => page == "Artists" ? (x.Artist, "") : (x.Album, x.Artist));
@@ -217,7 +231,8 @@ public partial class Workspace : Window
                 {
                     var t = g.First(); bool artist = page == "Artists";
                     string key = artist ? t.Artist : t.Album;
-                    return new Tile(t, string.IsNullOrWhiteSpace(key) ? artist ? "Unknown artist" : "Singles" : key, artist ? (g.Count()==1?"1 track":$"{g.Count()} tracks") : t.Artist, g.ToList());
+                    int releases = artist ? g.Select(x => x.Album).Distinct().Count() : 0;
+                    return new Tile(t, string.IsNullOrWhiteSpace(key) ? artist ? "Unknown artist" : "Singles" : key, artist ? (releases + (releases == 1 ? " release  ·  " : " releases  ·  ") + g.Count() + (g.Count() == 1 ? " track" : " tracks")) : t.Artist, g.ToList());
                 }).OrderBy(t => t.Title).ToList();
                 if (page == "Home")
                 {
@@ -226,7 +241,7 @@ public partial class Workspace : Window
                     {
                         var featured = new Tile(last, last.Title, last.Artist + "   /   " + last.Album, [last]);
                         Feature.Visibility = Visibility.Visible; Feature.DataContext = featured;
-                        Feature.Background = new LinearGradientBrush(Color.FromRgb(73, 55, 49), Color.FromRgb(31, 37, 41), 18);
+                        Feature.Background = new LinearGradientBrush(Color.FromRgb(75, 53, 43), Color.FromRgb(27, 41, 44), 16);
                     }
                     var order = db.Data.Recent.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);
                     groups = groups.OrderBy(g => g.Tracks.Min(x => order.GetValueOrDefault(x.Id, 999))).Take(16).ToList();
@@ -242,6 +257,18 @@ public partial class Workspace : Window
                 filtered = filtered.OrderBy(x => sort == "Artist" ? x.Artist : sort == "Album" ? x.Album : x.Title);
             }
             rows = filtered.Select((x, i) => new Row(x, i, x.Title, x.Remote is Listing l ? l.Artist + "  ·  @" + l.Handle : x.Artist, db.Data.Stars.Contains(x.Id), db.Missing.Contains(x.Id), page == "Queue" && q == "" ? i == db.Cursor : db.CurrentSong?.Id == x.Id)).ToList();
+            if (group != "")
+            {
+                Kicker.Text = page.ToUpperInvariant() + "    /    " + rows.Count + (rows.Count == 1 ? " TRACK" : " TRACKS") + "   ·   " + Time(rows.Sum(row => row.Song.Seconds));
+                if (page == "Artists" && subset != null)
+                {
+                    var releases = subset.Where(x => db.ById.ContainsKey(x.Id) && !string.IsNullOrWhiteSpace(x.Album)).GroupBy(x => x.Album).OrderBy(x => x.Key).Take(50).ToArray();
+                    if (releases.Length > 1)
+                    {
+                        Add(Options, "Browse releases", () => PopupMenu(Heading, releases.Select(g => (g.Key, (Action)(() => { Find.Text = g.Key; }))).ToList()));
+                    }
+                }
+            }
             Results.ItemTemplate = (DataTemplate)Resources["SongRow"]; Results.ItemsSource = rows;
             if (rows.Count > 0 && page != "Folders") Add(Options, page == "Queue" ? "Play queue" : "Play all", () => Play(rows[0]), true);
         }
@@ -257,6 +284,18 @@ public partial class Workspace : Window
                 _ => db.Items.Count == 0 ? "Bring your music here. Add files or a folder to start listening." : q != "" ? "No matching tracks." : "No tracks here yet."
             };
         }
+    }
+    public bool ArtistsPage => page == "Artists";
+    void RoundTile(object sender, SizeChangedEventArgs e)
+    {
+        var b = (Border)sender;
+        var radius = ArtistsPage ? e.NewSize.Width / 2 : 8;
+        b.Clip = new RectangleGeometry(new Rect(e.NewSize), radius, radius);
+    }
+    void Highlight(object sender, MouseEventArgs e)
+    {
+        var button = (Button)sender;
+        if (player.AnimateWorkspace) button.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(button.IsMouseOver ? 1 : .94, TimeSpan.FromMilliseconds(140)));
     }
     void OpenTile(object sender, RoutedEventArgs e)
     {

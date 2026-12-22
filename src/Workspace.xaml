@@ -14,10 +14,10 @@
    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <DataTemplate x:Key="SongRow">
-   <Grid Height="62" Margin="10,0">
-    <Grid.ColumnDefinitions><ColumnDefinition Width="32"/><ColumnDefinition Width="52"/><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="57"/><ColumnDefinition Width="40"/><ColumnDefinition Width="40"/></Grid.ColumnDefinitions>
+   <Grid Height="68" Margin="10,0">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="32"/><ColumnDefinition Width="61"/><ColumnDefinition Width="1.5*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="57"/><ColumnDefinition Width="40"/><ColumnDefinition Width="40"/></Grid.ColumnDefinitions>
     <TextBlock Text="{Binding Index}" VerticalAlignment="Center" FontSize="12" Foreground="#ACAEB4"/>
-    <Border Grid.Column="1" Width="42" Height="42" HorizontalAlignment="Left" CornerRadius="5" Background="#25272A"><Grid>
+    <Border Grid.Column="1" Width="49" Height="49" HorizontalAlignment="Left" CornerRadius="5" Background="#25272A"><Grid>
      <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="#83878B"/>
      <Image Tag="{Binding Song}" Loaded="LoadImage" DataContextChanged="ImageChanged" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
     </Grid></Border>
@@ -27,23 +27,23 @@
     </StackPanel>
     <TextBlock Grid.Column="3" Text="{Binding Album}" TextTrimming="CharacterEllipsis" Foreground="#C3C3C4" Margin="0,0,12,0" VerticalAlignment="Center"/>
     <TextBlock Grid.Column="4" Text="{Binding Duration}" VerticalAlignment="Center" Foreground="#C3C3C4" FontSize="13"/>
-    <Button Grid.Column="5" Content="{Binding Heart}" ToolTip="Favourite" FontFamily="Segoe MDL2 Assets" FontSize="15" Click="Star" Foreground="#F5C893" Visibility="{Binding Local}"/>
-    <Button Grid.Column="6" Content="&#xE712;" FontFamily="Segoe MDL2 Assets" ToolTip="Track actions" Click="More"/>
+    <Button Grid.Column="5" Content="{Binding Heart}" AutomationProperties.Name="Favourite" ToolTip="Favourite" FontFamily="Segoe MDL2 Assets" FontSize="15" Click="Star" Foreground="#F5C893" Visibility="{Binding Local}"/>
+    <Button Grid.Column="6" Content="&#xE712;" FontFamily="Segoe MDL2 Assets" AutomationProperties.Name="Track actions" ToolTip="Track actions" Click="More"/>
    </Grid>
   </DataTemplate>
   <DataTemplate x:Key="TileRow">
    <ItemsControl ItemsSource="{Binding}">
     <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" Columns="{Binding Columns,RelativeSource={RelativeSource AncestorType=Window}}"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
     <ItemsControl.ItemTemplate><DataTemplate>
-     <Button Click="OpenTile" Height="Auto" HorizontalContentAlignment="Stretch" Padding="8,8,8,16" ToolTip="{Binding Title}">
+     <Button Click="OpenTile" MouseEnter="Highlight" MouseLeave="Highlight" Height="Auto" HorizontalContentAlignment="Stretch" Padding="8,8,8,16" ToolTip="{Binding Title}">
       <StackPanel>
-       <Border x:Name="square" Height="{Binding ActualWidth,RelativeSource={RelativeSource Self}}" Background="#222528" CornerRadius="9">
+       <Border x:Name="square" SizeChanged="RoundTile" Height="{Binding ActualWidth,RelativeSource={RelativeSource Self}}" Background="#222528" CornerRadius="9">
         <Grid>
          <TextBlock Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#D5B997" FontSize="46"/>
-         <Image Loaded="LoadImage" DataContextChanged="ImageChanged" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+         <Image Loaded="LoadImage" DataContextChanged="ImageChanged" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
         </Grid>
        </Border>
-       <TextBlock Text="{Binding Title}" Margin="1,11,0,2" FontWeight="SemiBold" FontSize="16" TextTrimming="CharacterEllipsis"/>
+       <TextBlock Text="{Binding Title}" Margin="1,11,0,2" FontWeight="SemiBold" FontSize="17" TextTrimming="CharacterEllipsis"/>
        <TextBlock Text="{Binding Subtitle}" Foreground="#BCBDBF" FontSize="13" TextTrimming="CharacterEllipsis"/>
       </StackPanel>
      </Button>
@@ -56,7 +56,7 @@
   <Grid.RowDefinitions><RowDefinition Height="62"/><RowDefinition Height="*"/><RowDefinition Height="96"/></Grid.RowDefinitions>
   <Border Background="#0D0F11" Grid.RowSpan="2"/>
   <Grid x:Name="TitleBar" Grid.ColumnSpan="2" Background="Transparent">
-   <StackPanel Orientation="Horizontal" Margin="24,0">
+   <StackPanel Orientation="Horizontal" Margin="17,0">
     <TextBlock FontFamily="Segoe MDL2 Assets" Foreground="#FAD09C" Text="&#xE9D9;" FontSize="22" VerticalAlignment="Center"/>
     <TextBlock Text="R E S O N A N C E" FontSize="13" FontWeight="Bold" VerticalAlignment="Center" Margin="11,0"/>
    </StackPanel>
@@ -69,13 +69,13 @@
   </Grid>
   <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Navigation" Margin="12,14,12,8"/></ScrollViewer>
   <Grid Grid.Row="1" Grid.Column="1">
-   <Grid.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0.23,1"><GradientStop Color="#1C2023"/><GradientStop Color="#121416" Offset=".62"/></LinearGradientBrush></Grid.Background>
+   <Grid.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0.23,1"><GradientStop Color="#242B2D"/><GradientStop Color="#121416" Offset=".78"/></LinearGradientBrush></Grid.Background>
    <DockPanel Margin="28,19,22,10">
     <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
      <StackPanel>
       <TextBlock x:Name="Kicker" FontSize="11" Foreground="#F7C98F" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-      <TextBlock x:Name="Heading" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="34" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="Heading" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="39" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
      </StackPanel>
      <StackPanel x:Name="Tools" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom"/>
     </Grid>

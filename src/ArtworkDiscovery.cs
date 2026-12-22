@@ -92,8 +92,8 @@ sealed class ArchiveArtwork : IArtworkProvider
         // An album and single of the same name are distinct releases. No guessing.
         if (candidates.Count == 0 || candidates.Any(c => c.Group != candidates[0].Group)) return null;
         if (track.Art == null && candidates.Select(c => c.Id).Distinct().Count() != 1) return null;
-        var best=candidates.Max(c=>c.Score);
-        if(candidates.Where(c=>best-c.Score<.01).Select(c=>c.Id).Distinct().Count()!=1)return null;
+        var best = candidates.Max(c => c.Score);
+        if (candidates.Where(c => best - c.Score < .01).Select(c => c.Id).Distinct().Count() != 1) return null;
         return candidates.OrderByDescending(c => c.Score).ThenBy(c => c.Id).First().Id.ToString("D");
     }
 
@@ -169,10 +169,10 @@ sealed class ArchiveArtwork : IArtworkProvider
             {
                 Diagnostic.Event((search ? "musicbrainz." : "archive.") + (e is HttpRequestException h ? h.HttpRequestError.ToString() : "connection"), e.InnerException ?? e); throw;
             }
-            if (attempt > 0 || (int)reply.StatusCode != 503 || lane.Remaining > TimeSpan.FromSeconds(4))
+            if (attempt > 0 || (int)reply.StatusCode is not (429 or 503) || lane.Remaining > TimeSpan.FromSeconds(4))
                 return reply;
             reply.Dispose();
-            await Task.Delay(TimeSpan.FromMilliseconds(1800 + Random.Shared.Next(450)), token).ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromMilliseconds(Math.Max(1200, lane.Remaining.TotalMilliseconds) + Random.Shared.Next(150, 420)), token).ConfigureAwait(false);
         }
     }
 
@@ -295,7 +295,7 @@ sealed class ArtworkDiscovery(IArtworkProvider service = null)
         {
             await Task.Delay(360, token);
             using var cutoff = CancellationTokenSource.CreateLinkedTokenSource(token);
-            cutoff.CancelAfter(TimeSpan.FromSeconds(25));
+            cutoff.CancelAfter(TimeSpan.FromSeconds(20));
             answer = await provider.Find(track, duration, size, cutoff.Token);
             cutoff.Token.ThrowIfCancellationRequested();
         }
@@ -306,10 +306,11 @@ sealed class ArtworkDiscovery(IArtworkProvider service = null)
                 ? "Artwork offline · keeping original" : "Artwork unavailable · keeping original");
         }
         if (token.IsCancellationRequested) return;
-        if (answer.Remote && answer.Cacheable)
+        if (answer.Remote && answer.Cacheable && answer.Art != null && (long)answer.Art.PixelWidth * answer.Art.PixelHeight <= 20000000)
         {
             recent.RemoveAll(e => e.Key == key);
-            if (recent.Count >= 4) recent.RemoveAt(0);
+            long Cost(BitmapSource image) => (long)image.PixelWidth * image.PixelHeight * 4;
+            while (recent.Count != 0 && (recent.Count >= 4 || recent.Sum(e => Cost(e.Result.Art)) + Cost(answer.Art) > 80L * 1024 * 1024)) recent.RemoveAt(0);
             recent.Add(new(key, duration, size, DateTimeOffset.UtcNow.AddMinutes(30), answer));
         }
         set(answer);

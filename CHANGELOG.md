@@ -1,3 +1,11 @@
+# 0.12.1 · Polaris review candidate
+
+- Automatic Cinema now checks physical display size and cropping. Gallery keeps the full sleeve. Living Cinema limits enlargement. Large override decodes run one at a time off the dispatcher.
+- Browse Audius songs, artists, public albums and related tracks. Load additional results, disconnect on demand and mix public streams with local files in a session.
+- Local visuals default to Windows process loopback where supported. Select Windows mix explicitly if needed. External sessions still use the mix.
+- Improved library navigation, cover handling, editorial timing, Canvas motion and active frame pacing. Corrected source-label clipping and separated play and pause from toggles.
+- Added Windows CI, offline assertions and interactive coverage of cancellation, recovery, stream consent, artwork quality and native isolation.
+
 # 0.12.0 · Polaris candidate
 
 - Added a searchable music workspace, album and artist browsing, favourites, playlists, recent history, saved folders and a persistent local queue.

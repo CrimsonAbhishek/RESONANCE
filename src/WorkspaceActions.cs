@@ -12,12 +12,13 @@ public partial class Workspace
         img.Source = null;
         var song = data is Row row ? row.Song : (data as Tile)?.Song;
         if (song == null) return;
+        if (data is Tile && img != Hero) img.Stretch = ArtistsPage ? Stretch.UniformToFill : Stretch.Uniform;
         if (cache.TryGetValue(song.Id, out var previous)) { img.Source = previous; return; }
-        var token = request?.Token ?? default;
+        var token = song.Remote == null ? default : (request ??= new()).Token;
         await thumbnails.WaitAsync();
         try
         {
-            if (!img.IsLoaded || img.DataContext != data) return;
+            if (!IsLoaded || !img.IsLoaded || img.DataContext != data) return;
             BitmapSource bitmap;
             if (song.Remote != null)
             {
@@ -30,7 +31,7 @@ public partial class Workspace
                 if (cache.Count >= 72) cache.Remove(cache.Keys.First());
                 cache[song.Id] = bitmap;
             }
-            if (img.DataContext == data) img.Source = bitmap;
+            if (img.DataContext == data && (song.Remote == null || consent && !token.IsCancellationRequested)) img.Source = bitmap;
         }
         catch { }
         finally { thumbnails.Release(); }
@@ -81,7 +82,9 @@ public partial class Workspace
             var button = Add(panel, option.label, () => { popup.IsOpen = false; option.action(); });
             button.HorizontalContentAlignment = HorizontalAlignment.Left;
         }
+        popup.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { popup.IsOpen = false; target.Focus(); e.Handled = true; } };
         popup.IsOpen = true;
+        if (panel.Children.Count > 0) panel.Children[0].Focus();
     }
     void More(object sender, RoutedEventArgs e)
     {
@@ -94,7 +97,8 @@ public partial class Workspace
         }
         if (song.Remote is Listing track)
         {
-            choices.Add(("More from @" + track.Handle, () => { Go("Discover"); Search(track.ArtistId); }));
+            choices.Add(("More from @" + track.Handle, () => { Go("Discover"); Search("artist", track.ArtistId, track.Artist); }));
+            choices.Add(("Related tracks", () => { Go("Discover"); Search("related", track.Key, "Related to " + track.Title); }));
             choices.Add(("Open on Audius", () => Link(track.Link)));
         }
         else
@@ -194,22 +198,61 @@ public partial class Workspace
         }
         catch { Message.Text = "Cannot open this link."; }
     }
-    async void Search(string artist = null)
+    string scope = "songs", parentId = "", pageTitle = "";
+    int offset;
+    bool more;
+    void ResetSearch()
     {
+        request?.Cancel(); request?.Dispose(); request = null;
+        offset = 0; more = false; pageTitle = ""; online.Clear();
+    }
+    internal void Disconnect()
+    {
+        ResetSearch(); consent = false; db.Disconnect(); Draw();
+        Message.Text = "Disconnected. Online queue entries have been removed.";
+    }
+    async void Search(string kind = "songs", string key = "", string title = "", bool append = false)
+    {
+        string query = Find.Text.Trim();
+        if ((kind == "artists" || kind == "albums") && query == "") { Message.Text = "Type a name in the search field first."; Find.Focus(); return; }
         if (!consent)
         {
-            consent = Player.ConfirmWith(this, "Connect to Audius?", "By continuing you agree to the linked Audius API terms and privacy policy. Search text and track requests go to Audius. Its network nodes receive artwork and audio requests. No downloads. Access is limited to this library window and tracks you queue.", "Connect");
+            consent = Player.ConfirmWith(this, "Connect to Audius?", "By continuing you agree to the linked Audius API terms and privacy policy. Searches and track requests go to Audius. Its nodes receive artwork and audio requests. Access lasts for this window and queued tracks. Use Disconnect to end access.", "Connect");
             if (!consent) return;
         }
-        request?.Cancel(); request?.Dispose(); var job = request = new(); var token = job.Token;
-        online.Clear(); Draw(); Message.Text = "Searching Audius…";
+        db.Connect();
+        if (!append) ResetSearch();
+        else { request?.Cancel(); request?.Dispose(); }
+        var job = request = new(); var token = job.Token;
+        scope = kind; parentId = key; pageTitle = title; more = false;
+        Draw(); Message.Text = "Searching Audius…";
         try
         {
-            var records = await Audius.Instance.Browse(Find.Text, artist, token);
+            if (kind is "artists" or "albums")
+            {
+                var results = await Audius.Instance.Collections(query, kind == "albums", token);
+                if (token.IsCancellationRequested) return;
+                Message.Text = results.Count == 0 ? "No public matches found." : "Select a result to see eligible tracks.";
+                if (results.Count > 0) PopupMenu(Find, results.Select(hit => (hit.Name, (Action)(() => { if (!token.IsCancellationRequested) Search(kind == "albums" ? "album" : "artist", hit.Id, hit.Name); }))).ToList());
+                return;
+            }
+            var result = await Audius.Instance.Page(query, kind, key, offset, token);
             if (token.IsCancellationRequested) return;
-            online = records.Select(x => x.Song()).ToList(); Draw(); ScrollTop();
-            Message.Text = online.Count > 0 ? "Streamable tracks only   ·   Open the track menu for the artist and original page." : "No eligible public tracks found.";
+            int old = online.Count;
+            var seen = online.Select(s => s.Remote.Key).ToHashSet();
+            online.AddRange(result.Tracks.Where(t => seen.Add(t.Key)).Select(x => x.Song()));
+            offset += result.Fetched;
+            more = kind != "album" && offset < 320 && result.Fetched == 32;
+            Draw();
+            if (!append) ScrollTop();
+            else if (rows.Count > old) { Results.SelectedIndex = old; Results.ScrollIntoView(rows[old]); }
+            Message.Text = online.Count == 0 ? "No eligible tracks on this page." : online.Count + " eligible tracks   ·   Open a track menu for related music and artist credits.";
         }
-        catch (Exception ex) { if (!token.IsCancellationRequested) Message.Text = ex is InvalidDataException ? ex.Message : "Audius unavailable. Check your connection and retry."; }
+        catch (Exception ex)
+        {
+            if (token.IsCancellationRequested) return;
+            more = append; Draw();
+            Message.Text = ex is InvalidDataException ? ex.Message : "Audius unavailable. Check your connection and retry.";
+        }
     }
 }
