@@ -1,5 +1,12 @@
 public partial class Player
 {
+    static Button FindStamp(DependencyObject node)
+    {
+        if(node is Button b&&b.Content?.ToString()=="Stamp cue   F8")return b;
+        for(int j=0;j<VisualTreeHelper.GetChildrenCount(node);j++)
+            if(FindStamp(VisualTreeHelper.GetChild(node,j)) is Button child)return child;
+        return null;
+    }
     async Task Tour122()
     {
         string Native(string name)=>Path.GetFullPath("../native/"+name);
@@ -33,11 +40,12 @@ public partial class Player
         }
         CinemaMode(1);Wake();await Wait(900);Shot(root,"Gallery");await End(video);
         p.AmbientCanvas=false;p.AmbientLyrics=false;
-        Ambient(true);await Wait(1200);
+        Ambient(true);await Wait(900);
+        video=await Record("Ambient",7);await Wait(1100);
         Shot(root,"Ambient-3200");Check("ambient eligible",ambient&&cinema.IsVisible);
         Override(track,null);await Wait(1400);Shot(root,"Ambient-300");
         Check("ambient small art guarded",ambient&&!cinema.IsVisible&&living.IsVisible);
-        Ambient(false);CinemaMode(3);library.Command("seek",2);await Wait(650);
+        await End(video);Ambient(false);CinemaMode(3);library.Command("seek",2);await Wait(650);
         Present(0);p.CanvasMode=0;
         video=await Record("Four-fields",18);
         int i=0;
@@ -59,6 +67,13 @@ public partial class Player
         await Wait(900);Shot((FrameworkElement)studio.Content,"Studio");
         script.Undo();await Wait(500);script.Redo();await Wait(500);
         Check("studio undo redo",script.Text.EndsWith("sky"));
+        script.CaretIndex=0;
+        var stamp=FindStamp(studio);
+        double at=library.Position;
+        stamp.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check("stamp follows native clock",Lyrics.Parse(script.Text).Any(x=>x.Text=="Low tide"&&Math.Abs(x.At-at)<.25));
+        await Wait(450);script.Undo();await Wait(400);
+        Check("stamp undo restores document",script.Text.StartsWith("[00:00]Low tide"));
         useStudio.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await End(video);studio.Close();
         await Wait(650);Check("studio saved enhanced lyrics",verses.Lines.Length==6&&verses.Lines[3].Words.Length==4);
         Check("theatre source guarded",!cinema.IsVisible&&living.IsVisible);

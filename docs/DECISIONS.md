@@ -1,4 +1,8 @@
-# Engineering decisions · Polaris 0.12.1
+# Engineering decisions · Polaris 0.12.2
+
+- Director uses a local tempo tag when available. Cue times, repeated phrases, punctuation and gaps supply the remaining inputs. Decisions are design heuristics. Live energy is reserved for the canvas and lighting so pausing and seeking do not alter the cut list.
+- Use the current physical viewport for crop decisions. Retain the WPF image, crop it at decoded resolution and defer scaling until presentation. Source dimensions and decoded dimensions have distinct labels.
+- Keep monitoring off until selected. Coalesce events, reconcile on setup, overflow, reconnect and periodic refresh, and retain the identity of offline entries. Avoid matching an unrelated song by name after an offline move.
 
 - Keep WPF, NAudio and the native MediaPlayer backend. Use the [Windows process-loopback interface](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/) to isolate local audio on supported builds. Keep explicit Windows mix support. Session app IDs do not uniquely identify playback processes.
 - Preserve [Audius](https://docs.audius.co/api/) as the opt-in catalogue. Only public tracks with confirmed access can start. The provider controls territory, opt-outs and access. Successful playback on the test connection establishes no blanket availability in India. No account or confidential provider key is shipped. Keep synchronized visualizations and lyric lookup off for these streams.

@@ -4,6 +4,7 @@ using System.Windows.Media.Effects;
 public partial class Player
 {
     readonly LivingCanvas living = new();
+    readonly Border clockShade=new(){IsHitTestVisible=false};
     readonly Border theatreShade = new() { Background = Glass(91) };
     readonly Image lastCover = new() { Stretch = Stretch.Uniform }, lastCinema = new() { Stretch = Stretch.UniformToFill };
     readonly TranslateTransform wander = new();
@@ -42,7 +43,7 @@ public partial class Player
     void MakeScene()
     {
         root.Background = wash2; root.Children.Add(backdrop);
-        foreach (var child in new FrameworkElement[] { haze, veil, living, cinema, lastCinema, theatreShade, footer, topShade }) backdrop.Children.Add(child);
+        foreach (var child in new FrameworkElement[] { haze, veil, living, cinema, lastCinema, theatreShade, clockShade, footer, topShade }) backdrop.Children.Add(child);
         veil.Background = wash;
         cinema.RenderTransformOrigin = new(.5, .5); cinema.RenderTransform = zoom;
         foreach (var img in new[] { cover, cinema, haze, miniature, lastCinema, lastCover }) RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
@@ -218,7 +219,7 @@ public partial class Player
         ShowEl(cinema, backdropArt); ShowEl(lastCinema, backdropArt);
         ShowEl(haze, !animate && !backdropArt && field != 3); ShowEl(living, animate);
         ShowEl(theatreShade, lyric || field == 3 || signature);
-        theatreShade.Background = gallery ? new LinearGradientBrush(Color.FromArgb(110, targetA.R, targetA.G, targetA.B), Color.FromArgb(72, targetB.R, targetB.G, targetB.B), 122) : lyric ? Glass((byte)(backdropArt ? 162 : 74)) : signature ? new LinearGradientBrush(Color.FromArgb(0, 6, 7, 9), Color.FromArgb(102, 6, 7, 9), 0) : Glass(190);
+        theatreShade.Background = gallery ? new LinearGradientBrush(Color.FromArgb(110, targetA.R, targetA.G, targetA.B), Color.FromArgb(72, targetB.R, targetB.G, targetB.B), 122) : lyric ? Glass((byte)(backdropArt ? 162 : 74)) : signature ? new LinearGradientBrush(Color.FromArgb(0, 6, 7, 9), Color.FromArgb(138, 6, 7, 9), 0) : Glass(190);
         ShowEl(topShade, true); veil.Opacity = film ? .55 : .69;
         cinema.RenderTransformOrigin = tones.Focus;
         footer.Background = ambient ? Shade((0, 33), (.35, 63), (.7, 103), (1, 181)) : backdropArt ? Shade((0, 0), (.36, 0), (.59, 55), (.79, 196), (1, 226)) : signature ? Shade((0, 9), (.49, 0), (1, 80)) : Shade((0, 12), (.33, 0), (.69, 69), (1, 182));
@@ -265,6 +266,14 @@ public partial class Player
             PlaceSignature(tx, cy + boxHeight * .31 - 12 * span, width, span);
         }
         double clockH = Math.Min(h * .31, 352);
+        ShowEl(clockShade,ambient&&p.ShowClock&&backdropArt);
+        if(clockShade.Visibility==Visibility.Visible){
+            double cx=p.ClockPosition switch{1=>.16,2=>.84,_=>.5};
+            var origin=new Point(cx,(lyric?.035:.26)+clockH*.5/h);
+            clockShade.Background=new RadialGradientBrush(Color.FromArgb(158,6,7,11),Color.FromArgb(0,6,7,11)){
+                Center=origin,GradientOrigin=origin,RadiusX=.38,RadiusY=.40
+            };
+        }
         Box(clockPane, w * .045, lyric ? h * .035 : h * .26, w * .91, clockH);
         clock.TextAlignment = date.TextAlignment = p.ClockPosition switch { 1 => TextAlignment.Left, 2 => TextAlignment.Right, _ => TextAlignment.Center };
         clock.FontSize = Math.Min(w * .22, Math.Min(clockH * .57, h * (lyric ? .115 : .147) * p.ClockSize));

@@ -23,6 +23,25 @@ sealed partial class Library
         db.Disconnect();gate.Pending.TrySetException(new IOException());
         await Task.Delay(80);
         check("stale error after revoke",!db.Playing&&db.State=="Ready");
+        var second=remote with{Id=Guid.NewGuid(),Title="Second"};
+        db.timeoutMs=4000;
+        gate.Pending=new();
+        db.Connect();db.Start(remote,[remote,second]);
+        int original=db.generation;
+        db.OnPlaybackError(original,true,false);
+        await Task.Delay(80);
+        check("one bounded reconnect",db.State=="Reconnecting"&&db.generation!=original);
+        int retry=db.generation;
+        db.Move(0,1);
+        check("queue reorder keeps retry identity",db.CurrentSong.Id==remote.Id&&db.Cursor==1);
+        db.PlayAt(0);db.Command("pause",0);
+        db.OnPlaybackError(retry,true,true);
+        await Task.Delay(120);
+        check("late reconnect failure cannot stop next entry",db.CurrentSong.Id==second.Id&&db.work!=null&&db.Status=="Paused");
+        db.Disconnect();
+        gate.Pending.TrySetResult(new Uri("https://invalid.invalid/"));
+        await Task.Delay(100);
+        check("late provider completion cannot restore access",!db.Playing&&db.work==null&&db.engine==null&&!db.Connected&&db.Queue.Count==0);
         db.Close();
         check("resumed opening timeout",expired);
         for(int i=0;i<8;i++){
@@ -56,6 +75,12 @@ sealed partial class Library
         await Until("metadata refresh",()=>watch.ById[song.Id].Stamp!=old&&watch.ById[song.Id].Stamp!=0);
         File.Move(dest,Path.Combine(dir,"offline.bin"));
         await Until("offline retains identity",()=>watch.Missing.Contains(song.Id)&&watch.Data.Stars.Contains(song.Id));
+        File.Move(Path.Combine(dir,"offline.bin"),dest);
+        await Until("returning file restores availability",()=>!watch.Missing.Contains(song.Id));
+        watch.Forget(watch.ById[song.Id]);
+        File.SetLastWriteTimeUtc(dest,DateTime.UtcNow.AddSeconds(7));
+        await Task.Delay(2000);
+        check("forgotten file stays on disk and out of the index",!watch.Items.Any(x=>x.Path==dest)&&File.Exists(dest));
         watch.Data.Watch=false;watch.Edit();watch.Close();
         check("monitor disabled",watch.watchers.Count==0&&!watch.monitor.IsEnabled);
     }

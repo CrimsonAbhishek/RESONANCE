@@ -23,6 +23,7 @@ internal sealed partial class LyricScene
     {
         if (progress >= 1)
         {
+            if(Surface.Clip==null && Surface.Opacity==(outgoing?0:1))return;
             Surface.Clip = null;
             Surface.Opacity = outgoing ? 0 : 1;
             return;
@@ -87,17 +88,25 @@ internal sealed partial class LyricScene
         if (cueWidth < 0) return;
         double enter = still || quiet ? 1 : Ease((mediaTime - active.Time) / .132);
         double extent = cueWidth * (.15 + .85 * enter);
-        ((MatrixTransform)active.Trace.RenderTransform).Matrix = new Matrix(extent, 0, 0,
+        var transform=(MatrixTransform)active.Trace.RenderTransform;
+        if(transform.Matrix.M11==extent && transform.Matrix.OffsetY==cueY &&
+            transform.Matrix.OffsetX==cueLeft+(rtl?cueWidth-extent:0))return;
+        transform.Matrix = new Matrix(extent, 0, 0,
             Math.Clamp(active.Block.FontSize * .032, 1, 4), cueLeft + (rtl ? cueWidth - extent : 0), cueY);
     }
 
     public bool Reverse => rtl;
+    bool settled;
     public void Pose(double time)
     {
         Cue(time);
         double age = Index < 0 ? 1 : Math.Max(0, time - line.At);
         double direction = rtl ? -1 : 1;
         bool hold = still || Silent || Span < .36;
+        // Never skip Cue. Word highlights can change after every plane has landed.
+        bool finished=hold || (style is not (3 or 6 or 9 or 10) && satellite==null && age>=.66+.053*parts.Count);
+        if(finished && settled)return;
+        settled=finished;
         if (panel != null)
         {
             double sweep = Unit(age / Math.Min(.57, Span * .32));
@@ -183,7 +192,7 @@ internal sealed partial class LyricScene
                                             : new(reverse ? w * (1 - reveal) : 0, 0, w * reveal, h);
                 part.Slot.Clip = part.Gate;
             }
-            else part.Slot.Clip = null;
+            else if(part.Slot.Clip!=null) part.Slot.Clip = null;
             part.Slide.X = direction * x;
             part.Slide.Y = y;
             part.Size.ScaleX = part.Size.ScaleY = scale;

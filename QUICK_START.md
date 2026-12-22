@@ -1,4 +1,4 @@
-# RESONANCE 0.12.1 · Quick start
+# RESONANCE 0.12.2 · Quick start
 
 Extract the ZIP to a writable folder and launch RESONANCE.exe manually. Verify the checksum of this unsigned build against a trusted source. Keep Windows security protections enabled.
 
@@ -10,11 +10,19 @@ Use the heart for favourites and the three-dot track menu for queue and playlist
 
 The deck controls native volume, progress, shuffle and repeat. Queue → Resume remembers the local position when enabled. Press Play after restarting. The external deck changes Windows output volume instead. Press Player to return to the visual player. In the library, Ctrl+F focuses search. Outside the search field, Ctrl+Space toggles playback and Ctrl+Left or Ctrl+Right changes track.
 
+**Folders → Monitor folders** follows imported roots while the app is open. Allow a moment after each change. Missing tracks stay in your playlists. Reconnect a drive to its old path, or use Relocate after an offline move. Removing a song suppresses automatic reimport at the same path. Use Add files to bring it back.
+
 ## Discover
 
 Review Audius terms and privacy in Discover. Enter a search or choose Trending and accept the connection dialog. Enter searches songs. For a name or a release title type your query and choose Artists or Albums, then pick a match. Check the artist handle and version before playing. Look for Load more after a full results page. The track menu offers related tracks, more from the artist and the original page. Disconnect cancels access and removes online queue entries while keeping local ones. Access is checked again at playback. An unavailable recording is never silently replaced. Only local queue entries survive restart. See PRIVACY.md for network details.
 
 ## Cinema and lyrics
+
+Open **Artwork** in preferences. Compare the complete image with the crop for this window, then adjust horizontal or vertical framing. The recommendation responds to physical window size and DPI. A manual image can be restored to the source cover. Under **Living Canvas**, try Liquid, Atmosphere, Chromatic or Nocturne. Classic keeps the previous effect.
+
+Choose **Lyrics → Animation → Automatic Director** to change composition between phrases. Manual styles remain available. For your own lyric text, start a local track, open **Lyrics → Open Lyric Studio**, then import UTF-8 LRC or type a line per cue. Put the caret on a line and press **F8** as you hear it. The caret advances to the next line. Adjust one cue by 100 ms or all by 250 ms. Use Undo or Redo to correct a pass. The preview follows the file clock. Global and track playback offsets apply in the main player.
+
+**Use on track** stores a private working copy. **Export LRC** saves a separate file by default. A track change detaches recording and saving to the track. Export your text before closing. Only timed cues play in a partially stamped document. Untimed lines remain editable.
 
 Press **1** for album, **2** for Cinema, **3** for lyrics, **4** for ambient. **F11** toggles fullscreen. **Esc** exits it. Space plays or pauses. Arrow keys change tracks. Press comma for preferences. **E** expands the player.
 

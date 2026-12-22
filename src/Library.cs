@@ -139,6 +139,13 @@ sealed partial class Library : IPlaybackProvider
     }
     void Remember() { history.Add(Selected.Id); if (history.Count > 2000) history.RemoveAt(0); }
     void Notify(int id, Action action) => ui.InvokeAsync(() => { if (id == generation) action(); });
+    void OnPlaybackError(int id,bool network,bool retry)
+    {
+        Notify(id,()=>{
+            if(network&&CurrentSong?.Remote!=null&&Connected&&wantsPlay&&!retry) Open(Cursor,Position,true);
+            else Failed(network?"Audius · connection interrupted. Press Play to retry.":null);
+        });
+    }
     async void Open(int index, double start, bool retry = false)
     {
         if (lifetime.IsCancellationRequested || index < 0 || index >= queue.Count) return;
@@ -164,11 +171,7 @@ sealed partial class Library : IPlaybackProvider
             void Error(Engine sender, Windows.Media.Playback.MediaPlayerFailedEventArgs args)
             {
                 var network = args.Error == Windows.Media.Playback.MediaPlayerError.NetworkError;
-                Notify(id, () =>
-                {
-                    if (network && remote != null && Connected && wantsPlay && !retry) Open(Cursor, Position, true);
-                    else Failed();
-                });
+                OnPlaybackError(id,network&&remote!=null,retry);
             }
             void StateChange(Windows.Media.Playback.MediaPlaybackSession session, object args) => Notify(id, () =>
             {

@@ -1,4 +1,4 @@
-# RESONANCE · Polaris 0.12.1
+# RESONANCE · Director’s Cut 0.12.2
 
 **Music, made visible.** A free, open-source Windows music player. Play your files, discover eligible Audius recordings or follow Windows media sessions. The player combines Living Canvas, Lyric Theatre, Cinema and optional screen-edge lighting.
 
@@ -6,9 +6,13 @@
 
 Polaris is a review candidate. The published build may be older. Extract the Windows x64 ZIP to a new folder. Run RESONANCE.exe, then press **B** to browse. Double-click a song to play. External audio apps remain under your control. Press **2** for Cinema, **3** for lyrics, **4** for ambient and **F11** for fullscreen.
 
-**New in 0.12.1** · Automatic Cinema protects cover detail at the current display size. Local playback can drive the visuals from this process alone on supported Windows builds. Discover now includes artist and album search, related tracks and additional pages. Use Disconnect to revoke online access.
+**New in 0.12.2** · Match the canvas to the album, inspect the crop before filling the screen and try Automatic Director. Lyric Studio can stamp private lyrics as you listen. Turn on **Monitor folders** in the library to follow your local collection.
 
-![Library with original test covers](docs/polaris121/Home.png)
+![Living Canvas in Chromatic with an original graphic cover](docs/polaris122/Chromatic.png)
+
+[Studio](docs/polaris122/Studio.png) · [Automatic Director](docs/polaris122/Director-3.png) · [Artwork inspector](docs/polaris122/Inspector.png) · [Library](docs/polaris122/Albums.png)
+
+### Previous Polaris gallery
 
 [Albums](docs/polaris121/Albums.png) · [Artists](docs/polaris121/Artists.png) · [Queue](docs/polaris121/Queue.png) · [Playlists](docs/polaris121/Playlists.png) · [Living Canvas](docs/polaris121/Cinema-300.png) · [Cinema](docs/polaris121/Cinema-3200.png) · [Lyric Theatre](docs/polaris121/Theatre.png)
 
@@ -29,6 +33,6 @@ Pixel shaders are checked in. Run scripts/CompileShader.ps1 after changing HLSL.
 
 The Windows workflow uses a locked restore and dependency audit. Check.ps1 builds Release and runs offline assertions, then Package.ps1 publishes locally and verifies the extracted executable. CI excludes real playback, online requests, desktop interaction and GPU tests.
 
-For the following checks use an interactive Windows desktop. Put FFmpeg on PATH and install Python with Pillow for the optional fixture generator. Generate only synthetic test files in artifacts/p121/native using `python scripts/Fixtures.py`. Run `./scripts/Review.ps1 tests`, then `native`. The native run plays tones, opens windows and tests fullscreen. The separate `endurance` and `performance` modes exercise playback and rendering. Use `tour121` for original fixture captures and `isolation` to compare process capture with a separate test sound. The explicit `stream` test uses Audius and its content network, plays an eligible track and captures private UI images and silent video. Review its [API terms](https://audius.co/documents/ApiTerms.pdf) and [privacy policy](https://audius.co/documents/PrivacyPolicy.pdf) first. Legacy gallery scripts may require unavailable private inputs. Do not commit profiles or provider media.
+For the following checks use an interactive Windows desktop. Put FFmpeg on PATH and install Python with Pillow for the optional fixture generator. Generate only synthetic test files in artifacts/p122/native using `python scripts/Fixtures.py`. Run `./scripts/Review.ps1 tests`, then `native`. The native run plays tones, opens windows and tests fullscreen. Run `./scripts/Review.ps1 probe` for fault injection, capture shutdown and monitored files. The separate `endurance` and `performance` modes exercise playback and rendering. The default endurance run lasts 30 minutes. For an isolated overnight run use `./scripts/Review.ps1 endurance -Minutes 480` with the desktop available. Use `tour122` for original fixture captures and `isolation` to compare process capture with a separate test sound. The explicit `stream` test uses Audius and its content network, plays an eligible track and captures private UI images and silent video. Review its [API terms](https://audius.co/documents/ApiTerms.pdf) and [privacy policy](https://audius.co/documents/PrivacyPolicy.pdf) first. Legacy gallery scripts may require unavailable private inputs. Do not commit profiles or provider media.
 
 See [architecture](docs/ARCHITECTURE.md), [security](SECURITY.md), [MIT licence](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).

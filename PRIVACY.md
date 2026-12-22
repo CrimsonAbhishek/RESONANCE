@@ -1,8 +1,10 @@
-# Privacy · Polaris 0.12.1
+# Privacy · Polaris 0.12.2
 
 RESONANCE runs on demand. It has no telemetry, advertising, account, update check or background service. A fresh profile makes no application requests for artwork or lyrics until you opt in. Existing LRCLIB preferences migrate from previous versions. Artwork has independent consent.
 
 ## Local processing
+
+Folder monitoring is opt-in. It follows changes only while RESONANCE runs. The shelf includes the monitoring preference and paths excluded from automatic import. The application never deletes your source music. Lyric Studio uses your local track and the native playback clock. Use on track writes a private LRC under LyricImports and retains a backup of the previous managed copy when replaced. Export writes to the location you choose. Imported text, edits and timing information stay local. No lyric provider receives your Studio text.
 
 Library mode stores file paths and tags in library.json and selected image paths in Covers under the profile. Close the app and remove these entries to forget them. Do not distribute UserData. shelf.json stores folders, playlists, favourites, recent IDs, offsets, local queue and playback options. bookmark.json can store an optional local playback position. Backups and damaged copies can contain old entries. Exported M3U8 files contain local paths. Keep them private. Music stays in place. Local lookup requires a title distinct from the filename stem and a nonempty artist. Older entries without that check need a rescan for online lookup.
 

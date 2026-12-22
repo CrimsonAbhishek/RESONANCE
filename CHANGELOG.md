@@ -1,3 +1,12 @@
+# 0.12.2 · Director’s Cut review candidate
+
+- Physical-pixel artwork checks across player modes. Inspect provenance, dimensions and crop focus before changing framing.
+- Four new Living Canvas shaders and a repeatable Automatic Director choreography option. Eleven manual styles remain.
+- Private Lyric Studio with LRC import, native-clock stamping, cue adjustments, preview, undo, redo and export.
+- Optional live folder monitoring with stable song IDs for observed renames and recovery of missing files.
+- Improved transport intent through opening and buffering, stalled-stream handling, stale callback rejection and capture shutdown.
+- Expanded offline, fault, native and visual checks. No new runtime dependency.
+
 # 0.12.1 · Polaris review candidate
 
 - Automatic Cinema now checks physical display size and cropping. Gallery keeps the full sleeve. Living Cinema limits enlargement. Large override decodes run one at a time off the dispatcher.

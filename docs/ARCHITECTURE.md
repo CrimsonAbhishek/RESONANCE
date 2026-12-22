@@ -1,5 +1,13 @@
 # Polaris architecture
 
+## Director’s Cut modules
+
+- ArtInspector and Scenes share FillAllowed. The viewport uses WPF size multiplied by the current per-axis DPI scale. Original dimensions are attached weakly to decoded images. A single cached CroppedBitmap follows focus adjustments. Preview does not grant crop permission.
+- CompileShader compiles five variants from Canvas.hlsl. A lookup texture interpolates album palettes independently of motion. The selected shader consumes the same uniforms and falls back through the existing WPF path.
+- Director scores cues once per active lyric document. Optional ID3 TBPM, FLAC BPM and MP4 tmpo tags can change style selection. VerseView selects by playback time, including backward seeks. Settled planes skip repeated transform writes while explicit word cues continue. Studio uses the same parser and a separate view.
+- FolderMonitor coalesces events for 800 ms with a five-second upper bound and 2,048 queued changes. It attempts drive reconciliation every 15 seconds and checks monitored roots every 30 minutes. Missed rename notifications cannot safely identify a different path. CheckAffected limits ordinary file probes to changed entries.
+- Opening has an advancing-position watchdog. Paused time is excluded. Selection changes invalidate queued callbacks and late artwork. ProcessMeter cancels the managed handoff and releases a late COM client without installing drivers.
+
 ## Process and interaction
 
 A .NET 10 single-file x64 desktop process owns WPF windows, the dispatcher and a Windows media manager. Player.xaml supplies control templates. Player.cs owns composition and dispatch, Deck.cs the command surfaces, Scenes.cs the arrangement and artwork, Settings.cs and Studio.cs the preference pages. Lifecycle.cs coordinates refresh, input, monitor placement and rendering. Review=true adds test-only partial class files. The shipping build has no fixture selector, capture helper, network test or demo content.

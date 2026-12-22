@@ -169,11 +169,27 @@ sealed partial class Library
         foreach (var list in Data.Lists.Values) list.RemoveAll(x => x == song.Id);
         _ = SaveIndex(); Edit(); refresh();
     }
-    public async Task CheckFiles()
+    int checkVersion;
+    public Task CheckFiles()=>CheckAffected(null,lifetime.Token);
+    async Task CheckAffected(HashSet<string> paths,CancellationToken token)
     {
-        var songs = Items.ToArray();
-        var missing = await Task.Run(() => songs.Where(x => !File.Exists(x.Path)).Select(x => x.Id).ToHashSet());
-        if (!lifetime.IsCancellationRequested) { Missing = missing; Changed?.Invoke(); }
+        int version=++checkVersion;
+        var songs=Items.ToArray();
+        var state=await Task.Run(()=>{
+            var tested=new HashSet<Guid>();
+            var absent=new HashSet<Guid>();
+            foreach(var song in songs){
+                if(token.IsCancellationRequested)break;
+                if(paths!=null&&!paths.Contains(song.Path))continue;
+                tested.Add(song.Id);
+                if(!File.Exists(song.Path))absent.Add(song.Id);
+            }
+            return (tested,absent);
+        });
+        if(token.IsCancellationRequested||version!=checkVersion)return;
+        if(paths==null)Missing=state.absent;
+        else{Missing.ExceptWith(state.tested);Missing.UnionWith(state.absent);}
+        Changed?.Invoke();
     }
     public async Task<int> Relocate(string oldFolder, string dest)
     {
@@ -214,7 +230,7 @@ sealed partial class Library
         AttributesToSkip = System.IO.FileAttributes.ReparsePoint,
         MaxRecursionDepth = 64
     }).Where(Allowed);
-    public async Task<int> Import(IEnumerable<string> files, CancellationToken token = default, IProgress<int> progress = null, bool automatic=false)
+    public async Task<int> Import(IEnumerable<string> files, CancellationToken token = default, IProgress<int> progress = null, bool automatic=false, HashSet<string> affected=null)
     {
         if (Indexing) throw new InvalidOperationException("Busy");
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
@@ -228,6 +244,7 @@ sealed partial class Library
                 var ignored=Data.Ignored.ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var songs = snapshot.ToDictionary(x => x.Path, StringComparer.OrdinalIgnoreCase);
                 int count = 0, skipped = 0;
+                bool modified=false;
                 foreach (var input in files)
                 {
                     token.ThrowIfCancellationRequested();
@@ -244,6 +261,7 @@ sealed partial class Library
                         var file = await StorageFile.GetFileFromPathAsync(path).AsTask(token);
                         var m = await file.Properties.GetMusicPropertiesAsync().AsTask(token);
                         bool named = !string.IsNullOrWhiteSpace(m.Title) && m.Title != file.DisplayName;
+                        modified=true;
                         songs[path] = new(path, named ? m.Title : file.DisplayName, m.Artist ?? "", m.Album ?? "", m.Duration.TotalSeconds)
                         {
                             Named = named,
@@ -254,12 +272,13 @@ sealed partial class Library
                     catch (OperationCanceledException) { throw; }
                     catch { skipped++; }
                 }
-                return (songs: songs.Values.ToList(), skipped);
+                return (songs: modified||!automatic?songs.Values.ToList():null, skipped);
             }, token);
             token.ThrowIfCancellationRequested();
+            if(result.songs==null){await CheckAffected(affected,token);return result.skipped;}
             Items = result.songs;
             if(!automatic&&Data.Ignored.Count>0){var known=Items.Select(x=>x.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);Data.Ignored.RemoveAll(known.Contains);Edit(false);}
-            Reindex(); await SaveIndex(); token.ThrowIfCancellationRequested(); await CheckFiles(); token.ThrowIfCancellationRequested(); refresh(); return result.skipped;
+            Reindex(); await SaveIndex(); token.ThrowIfCancellationRequested(); await CheckAffected(affected,token); token.ThrowIfCancellationRequested(); refresh(); return result.skipped;
         }
         finally { Indexing = false; }
     }

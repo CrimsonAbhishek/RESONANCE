@@ -15,6 +15,10 @@ The sharp sleeve, title and transport form a single reading path. Keep the backg
 
 ## Living Canvas
 
+Direction is independent of the selected backdrop. Classic retains the diagonal field. Liquid uses a soft curved transition between pigments. Atmosphere adds light through a sloping haze. Chromatic brings two high-chroma folds together. Nocturne lowers the luminance around a thin horizon. All five use the source palette and the same slow clock. A local scrim protects the clock against bright artwork. The album composition uses a darker gradient near the reading column.
+
+Automatic Director repeats the first composition for recurring phrases. Short or spacious passages favour a lighter setting. Internal breaks can become a connected sequence, emphatic punctuation an editorial cut and close cues a kinetic sequence. Existing per-language shaping, masks, timing and reduced-motion settings apply. Studio keeps the source text and live preview side by side.
+
 Sample authentic artwork into perceptual Oklab clusters, selecting a strong pigment, secondary contrast, shadows, highlights and luminance. Use the palette to colour warped folds across a moving field. Static fine grain helps break banding. The shot remains neutral for monochrome albums unless an accent or custom palette is chosen. A 630 ms cover fade overlaps a 940 ms smooth palette change. Base fluid motion continues quietly on pause. Independently smoothed bass affects warp, midrange affects shape and position, treble adds a small lift, and onsets feed bloom. Reduce flashes attenuates reactive accents. Reduced motion holds the field and disables moving light, parallax, sweeping text and drifting clock.
 
 The perimeter starts at a 1.35 DIP luminous core with independently adjustable bloom of 8 and spread of 24. Keep the centre transparent. The travelling highlight, meteor, spectrum, breathing, custom gradient, Aurora, beat and hybrid looks share continuous coordinates. Player, desktop and ambient enablement remain independent.

@@ -8,7 +8,7 @@ sealed partial class Library
     readonly HashSet<string> dirty=new(StringComparer.OrdinalIgnoreCase);
     DispatcherTimer monitor;
     CancellationTokenSource follow;
-    long lastChange,nextCheck,nextScan;
+    long firstChange,lastChange,nextCheck,nextScan;
     bool reconciling;
 
     void StopFolders()
@@ -46,6 +46,7 @@ sealed partial class Library
                 lock(gate){
                     if(token.IsCancellationRequested)return;
                     lastChange=Environment.TickCount64;
+                    if(changes.Count==0)firstChange=lastChange;
                     if(changes.Count>=2048)dirty.Add(folder);
                     else changes.Add((args.FullPath,(args as RenamedEventArgs)?.OldFullPath));
                 }
@@ -69,7 +70,7 @@ sealed partial class Library
             List<(string File,string Old)> batch;
             HashSet<string> scan;
             lock(gate){
-                if(now-lastChange<800&&changes.Count>0)return;
+                if(now-lastChange<800&&changes.Count>0&&now-firstChange<5000)return;
                 batch=[..changes];changes.Clear();
                 scan=new(dirty,StringComparer.OrdinalIgnoreCase);dirty.Clear();
             }
@@ -87,14 +88,23 @@ sealed partial class Library
                     if(!watchers.ContainsKey(root)){Attach(root,token);scan.Add(root);}
             }
             if(now>=nextScan){nextScan=now+1800000;scan.UnionWith(watchers.Keys);}
-            if(Indexing){lock(gate){dirty.UnionWith(roots);}return;}
+            if(Indexing){
+                lock(gate){
+                    if(batch.Count+changes.Count<=2048)changes.InsertRange(0,batch);
+                    else dirty.UnionWith(roots);
+                    dirty.UnionWith(scan);
+                }
+                return;
+            }
             if(batch.Count==0&&scan.Count==0){if(check)await CheckFiles();return;}
             // A rename is an identity change of path, never of the song ID.
             var pending=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var files=Items.ToDictionary(x=>x.Path,StringComparer.OrdinalIgnoreCase);
-            bool moved=false;
+            bool moved=false,whole=check;
             foreach(var (path,old) in batch){
                 if(old!=null){
+                    if(Allowed(old))pending.Add(old);
+                    else whole=true;
                     var names=files.ContainsKey(old)?new[]{old}:files.Keys.Where(k=>k.StartsWith(old+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)).ToArray();
                     foreach(var name in names){
                         var dest=path+name[old.Length..];
@@ -106,6 +116,7 @@ sealed partial class Library
                 }
                 if(Allowed(path))pending.Add(path);
                 else if(Directory.Exists(path))scan.Add(path);
+                else if(files.Keys.Any(k=>k.StartsWith(path+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)))whole=true;
             }
             if(moved){Items=files.Values.ToList();Reindex();_ = SaveIndex();}
             IEnumerable<string> Candidates(){
@@ -116,7 +127,8 @@ sealed partial class Library
                     foreach(var file in Files(folder))yield return file;
                 }
             }
-            await Import(Candidates(),token,automatic:true);
+            if(!whole && pending.Count==0 && scan.Count==0)return;
+            await Import(Candidates(),token,automatic:true,affected:whole||scan.Count>0?null:pending);
         }catch(OperationCanceledException) when(token.IsCancellationRequested){}
         catch(Exception err){Diagnostic.Event("monitor.refresh",err);}
         finally{reconciling=false;}
