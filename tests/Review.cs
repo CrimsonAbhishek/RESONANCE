@@ -29,6 +29,7 @@ public partial class Player {
  var mode=Environment.GetEnvironmentVariable("RESONANCE_RUN")??"visual";
  Log($"WPF tier {RenderCapability.Tier>>16}, monitors {Screen.AllScreens.Length}");
  if(mode=="motion"){
+ LyricMotionChecks();
  var cover=Tags.Read(Path.GetFullPath("../native/1.mp3"),default).Image;
  media.Track=new Track("Motion study","Studio","",cover);media.Duration=120;media.Playing=true;
  p.Light=false;p.CanvasAudio=0;p.Motion=false;p.AmbientCanvas=true;p.AmbientLyrics=true;
@@ -63,6 +64,7 @@ public partial class Player {
  p.Reduce=true;await Task.Delay(500);
  var still=Grab(living);await Task.Delay(350);
  Check("reduced motion holds field",still.SequenceEqual(Grab(living)));
+
  Log("PASS motion");return;}
  if(mode=="hotfix"){
  await media.Poll("Spotify.exe");

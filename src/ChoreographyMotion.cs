@@ -19,8 +19,11 @@ internal sealed partial class LyricScene
 
     // Wipes use complementary regions on adjacent scene surfaces. Quieter modes
     // dissolve with a short low-alpha crossover, never two full-strength lead lines.
+    readonly MatrixTransform departure = new();
     public void Composite(double progress, bool outgoing, bool reverse)
     {
+        if (outgoing) Depart(Ease(progress));
+        else if (!departure.Matrix.IsIdentity) departure.Matrix = Matrix.Identity;
         if (progress >= 1)
         {
             if(Surface.Clip==null && Surface.Opacity==(outgoing?0:1))return;
@@ -30,7 +33,7 @@ internal sealed partial class LyricScene
         }
         if (style is 0 or 2 or 8)
         {
-            double slide = Ease(outgoing ? progress * 1.48 : (progress - .18) / .82);
+            double slide = Ease(outgoing ? progress / .78 : (progress - .12) / .88);
             bool vertical = style == 8;
             double fraction = outgoing ? 1 - slide : slide;
             double start = (outgoing ^ (!vertical && reverse)) ? 1 - fraction : 0;
@@ -42,10 +45,26 @@ internal sealed partial class LyricScene
         else
         {
             Surface.Clip = null;
-            Surface.Opacity = outgoing ? 1 - Ease(progress / .51) : Ease((progress - .35) / .65);
+            Surface.Opacity = outgoing ? 1 - Ease(progress / .60) : Ease((progress - .26) / .74);
         }
     }
 
+    // Move the retained outgoing plane as one unit, preserving shaping and spacing.
+    void Depart(double amount)
+    {
+        if (Surface.RenderTransform != departure) Surface.RenderTransform = departure;
+        (double dx, double dy, double depth) = style switch
+        {
+            0 => (.045, 0, .025), 1 => (0, -.032, .025), 2 => (-.056, 0, .09),
+            3 => (.012, -.065, .02), 4 => (0, 0, .14), 5 => (0, .032, .10),
+            6 => (.032, -.03, .04), 7 => (-.016, .015, .08), 8 => (0, .07, .01),
+            9 => (0, -.023, .018), _ => (.04, -.018, .12)
+        };
+        var m = Matrix.Identity;
+        m.ScaleAt(1 - depth * amount, 1 - depth * amount, width / 2, height / 2);
+        m.Translate((rtl ? -1 : 1) * width * dx * amount, height * dy * amount);
+        departure.Matrix = m;
+    }
     // The interpolation below only animates an underline's entrance. Its location
     // always follows a supplied timestamp. There is no invented syllable progress.
     internal void ResolvePendingCue(double mediaTime)
@@ -104,8 +123,10 @@ internal sealed partial class LyricScene
         double direction = rtl ? -1 : 1;
         bool hold = still || Silent || Span < .36;
         // Never skip Cue. Word highlights can change after every plane has landed.
-        double travel=Ease(age/Math.Max(Span, .45));
-        double lift=1-Math.Exp(-age*4);
+        // Exact-word scenes cannot delay the next cue with a crossfade.
+        bool direct = style == 1 || (style == 2 && timed);
+        double release = hold || quiet || next.Length == 0 ? 0 :
+            Ease(1 - (Span - age) / Math.Min(.24, Span * .16));
         if (panel != null)
         {
             double sweep = Unit(age / Math.Min(.57, Span * .32));
@@ -121,7 +142,7 @@ internal sealed partial class LyricScene
         {
             double duration = Math.Min(style is 3 or 9 ? .65 : .43, Span * .30);
             double delay = Math.Min(.053, Span * .034) * part.Sequence;
-            double step = hold || Index == 0 && line.At <= .01 ? 1 : Unit((age - delay) / duration);
+            double step = hold ? 1 : Unit((age - delay) / duration);
             double k = Decay(step);
             double x = 0, y = 0, scale = 1, skew = 0, opacity = 1;
             if (!hold) switch (style)
@@ -132,6 +153,7 @@ internal sealed partial class LyricScene
                         break;
                     case 1:
                         // The active word is readable from the first source timestamp.
+                        scale = part.Secondary ? 1 : 1 - .06 * k;
                         x = part.Secondary ? .014 * width * k : 0;
                         break;
                     case 2:
@@ -182,17 +204,75 @@ internal sealed partial class LyricScene
                         }
                         break;
                 }
-            if(!hold && !part.Secondary)
+            if (!hold && !part.Secondary)
             {
-                // Keep shaped runs intact. Gliding inward leaves the measured
-                // type bounds intact and never guesses word timings.
-                double progress=Ease((age-delay)/Math.Max(Span-delay,.45));
-                double weight=style is 0 or 2 ? .072 : .04;
-                scale*=1-weight*(1-progress);
-                y+=Math.Min(12,part.Clearance*.32)*(1-2*travel);
-                if(!quiet)opacity*=.74+.26*lift;
+                // Keep complete shaped runs. These curves describe the phrase, never word timing.
+                double t = Unit((age - delay) / Math.Max(Span - delay, .36));
+                double wave = Math.Sin(Math.PI * t), drift = 2 * t - 1;
+                double side = part.Sequence % 2 == 0 ? 1 : -1;
+                double room = Math.Min(24, part.Clearance * .48);
+                double lane = Math.Min(36, part.Slot.Width * .025);
+                switch (style)
+                {
+                    case 0: // Counter-moving editorial planes
+                        scale *= .91 + .083 * t;
+                        x += side * lane * (1 - t);
+                        y -= room * wave * side;
+                        break;
+                    case 1: // Lift the whole baseline under the real timestamp marks
+                        scale *= .961 + .038 * wave;
+                        y += room * (k - drift);
+                        break;
+                    case 2:
+                        scale *= .884 + .11 * (1 - Math.Pow(1 - t, 2));
+                        x -= side * lane * (1 - t);
+                        y += room * side * Math.Sin(2 * Math.PI * t) * .6;
+                        break;
+                    case 3:
+                        scale *= .95 + .045 * wave;
+                        y -= room * .65 * drift;
+                        break;
+                    case 4: // Pull focus, then recede
+                        scale *= .89 + .11 * Math.Sin(Math.PI * (.05 + .85 * t));
+                        if (!quiet) opacity *= .81 + .19 * wave;
+                        break;
+                    case 5:
+                        scale *= .954 + .042 * Math.Sin(2.5 * Math.PI * t) * (1 - .55 * t);
+                        y -= room * .8 * wave;
+                        break;
+                    case 6:
+                        scale *= .942 + .036 * wave;
+                        x += lane * .76 * Math.Cos(Math.PI * t);
+                        y -= room * wave;
+                        break;
+                    case 7:
+                        scale *= .929 + .067 * t;
+                        x += lane * side * (1 - t);
+                        y += room * .85 * Math.Sin(Math.PI * t + part.Sequence);
+                        break;
+                    case 8:
+                        scale *= .961 + .036 * wave;
+                        y += room * drift;
+                        break;
+                    case 9:
+                        scale *= .946 + .054 * t;
+                        y -= room * .8 * drift;
+                        break;
+                    case 10:
+                        scale *= .90 + .09 * t;
+                        x += side * lane * (1 - t);
+                        y -= side * room * drift;
+                        break;
+                }
+                if (!quiet && !direct) opacity *= .7 + .3 * Ease(step);
+                if (direct)
+                {
+                    scale *= 1 - .055 * release;
+                    y -= room * release;
+                    opacity *= 1 - .32 * release;
+                }
             }
-            if (part.Mask && !hold && !quiet && step < .74)
+            if (part.Mask && !direct && !hold && !quiet && step < .74)
             {
                 double reveal = 1 - Decay(Unit(step / .74));
                 double w = part.Slot.Width, h = part.Slot.Height;

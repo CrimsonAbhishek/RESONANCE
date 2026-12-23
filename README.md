@@ -1,4 +1,4 @@
-# RESONANCE · Director’s Cut 0.12.4
+# RESONANCE · Director’s Cut 0.12.5
 
 **Music, made visible.** A free, open-source Windows music player. Play your files, discover eligible Audius recordings or follow Windows media sessions. The player combines Living Canvas, Lyric Theatre, Cinema and optional screen-edge lighting.
 

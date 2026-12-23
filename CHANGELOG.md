@@ -1,3 +1,7 @@
+# 0.12.5 · Cinematic lyric motion
+
+All eleven styles and Automatic Director use playback-timed phrase motion. The Windows motion check sampled 864 WPF frames with original fixture lyrics, including cue transitions, and compared pixels after seeking and pausing. No live Spotify test in this pass.
+
 # 0.12.4 · Fullscreen motion hotfix
 
 The shader surface drifts independently in fullscreen and Ambient. Active lyric phrases ease across the cue duration. The Windows motion fixture verified movement after controls hid, paused text, motion without lyrics or audio input and the reduced-motion hold.
