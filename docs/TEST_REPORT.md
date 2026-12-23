@@ -1,3 +1,11 @@
+# 0.12.6 · Production playback
+
+Code 186e755. Windows client animation was off. Saved profiles differed on Reduce and the live primary profile had Reduce=false, Flow=.84, Motion=false and Fill=false. The legacy no-fill path forced static Gallery. Motion controls the cover only. REVIEW forced motion on. An untimed Spotify result also reproduced static reading text. No evidence that one switch caused every instance. Cinema now ignores legacy framing switches. M changes only app motion. Untimed lyrics stay readable without fabricated cues.
+
+Normal production launches connected to Spotify, including after restart. To avoid changing the active window, uninterrupted private 30-second captures used identical production binaries with portable copies of normal settings and the selected presentation. Verified moving Cinema, more than five natural synced line changes, and wide Theatre. Separate production local playback used original MP3 and sidecar cues. Windows session controls confirmed pause, seek back five seconds, restore and resume. No physical FPS measurement. Private captures are excluded from distribution.
+
+Windows regression and 26 headless checks passed. Motion passed on retry (33 PASS lines). First idle run detected moving pixels but controls still visible. Windows CI passed for the code commit.
+
 # 0.12.5 · Cinematic lyric motion
 
 All eleven styles and Automatic Director use playback-timed phrase motion. The Windows motion check sampled 864 WPF frames with original fixture lyrics, including cue transitions, and compared pixels after seeking and pausing. No live Spotify test in this pass.
