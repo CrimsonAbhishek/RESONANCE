@@ -1,10 +1,10 @@
-param([ValidateSet("tests","visual","gallery","performance","record","soak","transport","native","probe","hotfix","stream","endurance","tour122","isolation")][string]$Mode="tests",[ValidateRange(30,1440)][int]$Minutes=30)
+param([ValidateSet("tests","visual","gallery","performance","record","soak","transport","native","probe","hotfix","motion","stream","endurance","tour122","isolation")][string]$Mode="tests",[ValidateRange(30,1440)][int]$Minutes=30)
 $ErrorActionPreference="Stop"
 $dotnet=if(Test-Path .tools/dotnet.exe){".tools/dotnet.exe"}else{"dotnet"}
 $bin="artifacts/p122/runner-$Mode"
 $dir="$PWD\artifacts\p122\$Mode"
 New-Item -ItemType Directory -Force $dir | Out-Null
-if($Mode -in "tests","probe","endurance","native","performance","tour122","isolation","stream" -and !(Test-Path artifacts/p122/native/1.lrc)){python scripts/Fixtures.py; if($LASTEXITCODE){throw "Generate fixtures first"}}
+if($Mode -in "tests","motion","probe","endurance","native","performance","tour122","isolation","stream" -and !(Test-Path artifacts/p122/native/1.lrc)){python scripts/Fixtures.py; if($LASTEXITCODE){throw "Generate fixtures first"}}
 & $dotnet build src -c Release --no-restore -p:Review=true -o $bin
 if($LASTEXITCODE){throw "Review build failed"}
 if($Mode -in "record","transport","tour122","stream"){

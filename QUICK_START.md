@@ -1,4 +1,4 @@
-# RESONANCE 0.12.3 · Quick start
+# RESONANCE 0.12.4 · Quick start
 
 Extract the ZIP to a writable folder and launch RESONANCE.exe manually. Verify the checksum of this unsigned build against a trusted source. Keep Windows security protections enabled.
 

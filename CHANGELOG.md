@@ -1,3 +1,7 @@
+# 0.12.4 · Fullscreen motion hotfix
+
+The shader surface drifts independently in fullscreen and Ambient. Active lyric phrases ease across the cue duration. The Windows motion fixture verified movement after controls hid, paused text, motion without lyrics or audio input and the reduced-motion hold.
+
 # 0.12.3 · Background and Spotify lyrics hotfix
 
 The existing Canvas shaders now move and diffuse independently of audio analysis. Incomplete session tags refresh sooner. LRCLIB handles featured credits, narrowly matched release differences and bounded retry delays. Plain text stays untimed.

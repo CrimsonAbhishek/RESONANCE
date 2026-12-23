@@ -96,7 +96,7 @@ internal sealed partial class LyricScene
     }
 
     public bool Reverse => rtl;
-    bool settled;
+    // Continuous phrase motion is sampled from playback time, including backward seeks.
     public void Pose(double time)
     {
         Cue(time);
@@ -104,9 +104,8 @@ internal sealed partial class LyricScene
         double direction = rtl ? -1 : 1;
         bool hold = still || Silent || Span < .36;
         // Never skip Cue. Word highlights can change after every plane has landed.
-        bool finished=hold || (style is not (3 or 6 or 9 or 10) && satellite==null && age>=.66+.053*parts.Count);
-        if(finished && settled)return;
-        settled=finished;
+        double travel=Ease(age/Math.Max(Span, .45));
+        double lift=1-Math.Exp(-age*4);
         if (panel != null)
         {
             double sweep = Unit(age / Math.Min(.57, Span * .32));
@@ -183,6 +182,16 @@ internal sealed partial class LyricScene
                         }
                         break;
                 }
+            if(!hold && !part.Secondary)
+            {
+                // Keep shaped runs intact. Gliding inward leaves the measured
+                // type bounds intact and never guesses word timings.
+                double progress=Ease((age-delay)/Math.Max(Span-delay,.45));
+                double weight=style is 0 or 2 ? .072 : .04;
+                scale*=1-weight*(1-progress);
+                y+=Math.Min(12,part.Clearance*.32)*(1-2*travel);
+                if(!quiet)opacity*=.74+.26*lift;
+            }
             if (part.Mask && !hold && !quiet && step < .74)
             {
                 double reveal = 1 - Decay(Unit(step / .74));

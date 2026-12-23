@@ -1,3 +1,4 @@
+using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Media3D;
 using System.Threading;
@@ -149,7 +150,7 @@ sealed class CanvasEffect : ShaderEffect
     public void Move(double time, double aspect, double scale, double depth, double diffusion, double brightness, double low, double mid, double high, double energy, double onset)
     {
         // Independent slow currents keep the field moving even with a silent meter.
-        double phi = time * .39;
+        double phi = time * .52;
         depth *= 1 + .095 * Math.Sin(time*.217);
         diffusion *= 1 + .13 * Math.Sin(time*.169 + 1.4);
         SetValue(wave, new Point4D(.135 * Math.Sin(phi) + .031 * Math.Sin(phi * 1.87), .135 * Math.Cos(phi * .72) + .018 * Math.Cos(phi * 1.33), .15 * Math.Cos(phi * .56), .128 * Math.Sin(phi * .85)));
@@ -167,10 +168,33 @@ sealed class LivingCanvas : Border
     CanvasEffect fx;
     double previous = -1, elapsed = 1, phase = 3, step = 1, low, mid, high, volume, beat;
     (AlbumTones, bool, bool, bool, string, string, double, int) last;
+    // Move only the shader surface. The clipped parent keeps artwork and text stationary.
+    readonly TranslateTransform currentDrift = new();
+    readonly ScaleTransform overscan = new();
+    (double width,double height,double speed) drift;
+    void Drift(double speed)
+    {
+        var key=(ActualWidth,ActualHeight,speed);
+        if(drift==key)return;
+        drift=key;
+        overscan.ScaleX=overscan.ScaleY=speed>0?1.12:1;
+        void Axis(DependencyProperty property,double distance,double seconds)
+        {
+            currentDrift.BeginAnimation(property,speed<=0?null:new DoubleAnimation(-distance,distance,TimeSpan.FromSeconds(seconds/speed)){
+                EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut},
+                AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever
+            });
+        }
+        Axis(TranslateTransform.XProperty,.052*ActualWidth,6.7);
+        Axis(TranslateTransform.YProperty,.048*ActualHeight,9.3);
+    }
     public LivingCanvas()
     {
         IsHitTestVisible = false;
         Background = Brushes.Black;
+        RenderTransformOrigin=new(.5,.5);
+        RenderTransform=new TransformGroup{Children={overscan,currentDrift}};
+        IsVisibleChanged+=(_,_)=>{if(!IsVisible)Drift(0);};
         Loaded += async (_, _) =>
         {
             if (fx != null) return;
@@ -181,6 +205,7 @@ sealed class LivingCanvas : Border
     public void Paint(AlbumTones tones, Preferences p, bool mono, double now, Analyzer sound, bool settled)
     {
         if (!IsVisible || ActualWidth < 1 || ActualHeight < 1 || tones == null) return;
+        Drift(p.Reduce || settled || p.Flow<.001 ? 0 : p.Flow);
         var id = (tones, mono, p.ManualPalette, p.MonoAccent, p.First, p.Second, p.Colour, p.Direction);
         double dt = previous < 0 ? 0 : Math.Clamp(now - previous, 0, .11); previous = now;
         bool change = id != last;

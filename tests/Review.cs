@@ -28,6 +28,42 @@ public partial class Player {
  File.WriteAllText("report.txt","");poll.Stop();p=new(){Reduce=false,Quality=1};Apply();
  var mode=Environment.GetEnvironmentVariable("RESONANCE_RUN")??"visual";
  Log($"WPF tier {RenderCapability.Tier>>16}, monitors {Screen.AllScreens.Length}");
+ if(mode=="motion"){
+ var cover=Tags.Read(Path.GetFullPath("../native/1.mp3"),default).Image;
+ media.Track=new Track("Motion study","Studio","",cover);media.Duration=120;media.Playing=true;
+ p.Light=false;p.CanvasAudio=0;p.Motion=false;p.AmbientCanvas=true;p.AmbientLyrics=true;
+ UpdateTrack();Present(2);ToggleFull();
+ byte[] Grab(FrameworkElement element){
+ var bmp=new RenderTargetBitmap(480,270,96*480/element.ActualWidth,96*270/element.ActualHeight,PixelFormats.Pbgra32);
+ bmp.Render(element);var bytes=new byte[480*270*4];bmp.CopyPixels(bytes,1920,0);return bytes;
+ }
+ foreach(bool clockMode in new[]{false,true}){
+ p.Style=clockMode?2:0;
+ if(clockMode)Ambient(true);
+ SetLyrics(Lyrics.Parse("[00:00]Along the silver coastline\n[00:16]A quiet wave"));
+ position=0;positionAt=Now;Layout();Sync();await Task.Delay(4700);
+ var view=Grab(root);var type=Grab(verses);await Task.Delay(450);
+ var nextView=Grab(root);var nextType=Grab(verses);
+ int changes=0;
+ for(int j=0;j<270;j++)for(int i=0;i<26;i++){
+ int k=(j*480+i)*4;
+ if(Math.Abs(view[k+1]-nextView[k+1])>2)changes++;
+ }
+ Log($"ambient={ambient}, hidden={hidden}, moved background pixels={changes}");
+ Check("fullscreen field after idle",hidden&&ambient==clockMode&&changes>100);
+ Check("active phrase still moving",!type.SequenceEqual(nextType));
+ media.Playing=false;position=5.25;await Task.Delay(200);
+ var paused=Grab(verses);await Task.Delay(260);
+ Check("paused phrase holds",paused.SequenceEqual(Grab(verses)));
+ media.Playing=true;positionAt=Now;
+ }
+ SetLyrics([]);await Task.Delay(600);
+ var silent=Grab(living);await Task.Delay(450);
+ Check("field moves without lyrics",!silent.SequenceEqual(Grab(living)));
+ p.Reduce=true;await Task.Delay(500);
+ var still=Grab(living);await Task.Delay(350);
+ Check("reduced motion holds field",still.SequenceEqual(Grab(living)));
+ Log("PASS motion");return;}
  if(mode=="hotfix"){
  await media.Poll("Spotify.exe");
  var spot=media.Source.Contains("Spotify",StringComparison.OrdinalIgnoreCase);
