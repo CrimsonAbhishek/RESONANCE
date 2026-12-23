@@ -128,7 +128,7 @@ public partial class Player
         switch (section)
         {
             case "General":
-                Sub("STUDIO PRESETS");
+                Sub("ADVANCED  /  STUDIO PRESETS");
                 Presets();
                 Hint("Choose a look to apply its colour, motion, lighting and type. Your source, privacy and accessibility choices stay in place.");
                 Hint("Ambient mode shows a clock and your music after inactivity. Set minutes to zero for manual activation only.");
@@ -149,7 +149,6 @@ public partial class Player
 
             case "Appearance":
                 ViewArt();
-                Pick("Presentation", ["Floating Album", "Album Cinema", "Lyric Theatre"], p.Lyrics ? 2 : p.Presentation, x => { Present(x); Dispatcher.InvokeAsync(RenderSettings); });
                 Range("Album tint", p.Tint, 0, 1, .65, x => p.Tint = x);
                 Range("Type scale", p.TextSize, .7, 1.5, 1, x => p.TextSize = x);
                 Flag("Centred cover in wide view", p.Centered, x => p.Centered = x);
@@ -161,6 +160,7 @@ public partial class Player
                 Pick("Backdrop", ["Living Canvas", "Silver", "Soft cover", "Obsidian"], p.CanvasMode, x => p.CanvasMode = x);
                 Range("Motion speed", p.Flow, 0, 2.5, .84, x => p.Flow = x);
                 Range("Colour intensity", p.Colour, 0, 2, 1, x => p.Colour = x);
+                Sub("ADVANCED");
                 Range("Diffusion", p.Diffusion, 0, 1, .56, x => p.Diffusion = x);
                 Range("Depth", p.Depth, 0, 1, .77, x => p.Depth = x);
                 Range("Brightness", p.Brightness, .15, 1.3, .83, x => p.Brightness = x);
@@ -190,13 +190,12 @@ public partial class Player
                 PreviewCell(artPreview,Label("FULL SLEEVE",11,true),0);PreviewCell(cropPreview,cropNote,1);
                 page.Children.Add(compare);Layout();
                 artStatus = Label(ArtInfo(), 14); artStatus.TextWrapping = TextWrapping.Wrap; artStatus.Margin = new(0, 10, 0, 20); page.Children.Add(artStatus);
-                Pick("Cinema framing", CinemaNames, p.Cinema, CinemaMode);
                 Hint("Automatic preserves square covers on wide displays. Fill needs enough source pixels and permission to crop. Smaller images use Living Cinema.");
                 ActionRow("Choose album image…", ChooseImage);
                 ActionRow("Restore original artwork", () => {if(track!=null&&track.Stream==null){Override(track,null);artwork.UseOriginal(track,ArtResult);}});
                 Range("Horizontal crop",p.FocusX,0,1,.5,x=>p.FocusX=x);
                 Range("Vertical crop",p.FocusY,0,1,.5,x=>p.FocusY=x);
-                Flag("Slow movement", p.Motion, x => p.Motion = x, true);
+                Flag("Cover movement", p.Motion, x => p.Motion = x, true);
                 Flag("Pointer parallax", p.Parallax, x => p.Parallax = x);
 
                 Sub("OPTIONAL ONLINE ARTWORK");
@@ -300,13 +299,13 @@ public partial class Player
                 break;
             case "Performance":
                 Pick("Rendering", ["Performance", "Balanced", "Quality"], p.Quality, x => p.Quality = x, 1);
-                Hint("Performance caps scene updates near 30 Hz. Balanced allows up to 72 updates per second. Quality follows the compositor up to 240 Hz. Desktop light updates are capped near 60 Hz."); break;
+                Hint("Performance caps scene updates near 30 Hz. Balanced targets 96 updates per second. Quality follows the compositor up to 240 Hz. Desktop light updates are capped near 60 Hz."); break;
             case "Accessibility":
                 Flag("Reduce flashes", p.ReduceFlash, x => p.ReduceFlash = x);
                 Flag("Reduced motion", p.Reduce, x => p.Reduce = x, !SystemParameters.ClientAreaAnimation);
-                Hint("Starts with your Windows preference. Turn off for animated lyrics, artwork motion and reactive lighting. This switch affects RESONANCE only.");
+                Hint("M toggles motion in RESONANCE. Starts with your Windows preference. Turn off for animated lyrics, artwork motion and reactive lighting. This switch affects RESONANCE only.");
                 Hint("Space     Play or pause\n←  →        Previous or next\nE              Change layout\nF11          Full screen\n1 – 4         Presentation modes\nG              Player lighting\nL               Lyrics\n,                Preferences\nEsc           Leave full screen or settings"); break;
-            default: Hint("RESONANCE    /    0.12.5   ·   Polaris\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
+            default: Hint("RESONANCE    /    0.12.6   ·   Polaris\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
         }
     }
 }

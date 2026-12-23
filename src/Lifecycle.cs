@@ -52,6 +52,11 @@ public partial class Player
         if (e.IsRepeat) return;
         switch (e.Key)
         {
+            case Key.M:
+                p.Reduce = !p.Reduce;
+                Apply();
+                Notice(Reduce ? "Reduced motion on  ·  M to animate" : "Motion enabled in RESONANCE");
+                break;
             case Key.B: OpenLibrary(); break;
             case Key.D1: Present(0); break;
             case Key.D2: Present(1); break;
@@ -72,7 +77,7 @@ public partial class Player
     void Wake()
     {
         lastInput = Now;
-        if (hidden) { hidden = false; Fade(fit, 1, 150); fit.IsHitTestVisible = true; Fade(lyricButtons, 1, 160); lyricButtons.IsHitTestVisible = true; Fade(header, 1, 160); Fade(controls, 1, 160); controls.IsHitTestVisible = header.IsHitTestVisible = true; }
+        if (hidden) { hidden = false; Fade(lyricButtons, 1, 160); lyricButtons.IsHitTestVisible = true; Fade(header, 1, 160); Fade(controls, 1, 160); controls.IsHitTestVisible = header.IsHitTestVisible = true; }
     }
     void Switch()
     {
@@ -166,7 +171,7 @@ public partial class Player
         bool reactive(int mode) => mode is 3 or 4 or 8;
         bool player = ambient ? p.AmbientLight : p.Light;
         bool visible = WindowState != WindowState.Minimized;
-        Atmosphere(visible && !Reduce && p.Quality > 0 && ((living.IsVisible && p.Flow > 0 && (media.Playing || ambient || Now - lastInput < 5)) || Theatre && media.Playing || player || cinema.IsVisible && p.Motion && (media.Playing || ambient)));
+        Atmosphere(visible && !Reduce && ((living.IsVisible && p.Flow > 0 && (media.Playing || ambient || Now - lastInput < 5)) || Theatre && media.Playing || player || cinema.IsVisible && p.Motion && (media.Playing || ambient)));
         bool analyzeCanvas = (living.IsVisible && visible && p.CanvasAudio > 0 && (ambient || media.Playing));
         sound.Sync(p, track?.Stream == null && (!p.Library || library.CurrentSong?.Remote == null) && !Reduce && (analyzeCanvas || ((player && visible || preview != null) && reactive(p.Mode)) || halos.Any(h => { int m = p.For(h.Key).Mode; return reactive(m < 0 ? p.Mode : m); })));
         ShowEl(edges, player);
@@ -240,7 +245,7 @@ public partial class Player
         if (!hidden && !(keyboardNavigation && IsKeyboardFocusWithin && !ambient) && (fullscreen || ActualWidth >= 770) && now - lastInput > 3.6 && !dragging && prefs == null && popup?.IsOpen != true && !controls.IsMouseCaptureWithin && !(Keyboard.FocusedElement is Slider))
         {
             hidden = true;
-            foreach (var chrome in new UIElement[] { fit, controls, header, lyricButtons }) { bool dim = signature && chrome == controls; Fade(chrome, dim ? .64 : 0, Reduce ? 0 : 380); chrome.IsHitTestVisible = dim; }
+            foreach (var chrome in new UIElement[] { controls, header, lyricButtons }) { bool dim = signature && chrome == controls; Fade(chrome, dim ? .64 : 0, Reduce ? 0 : 380); chrome.IsHitTestVisible = dim; }
         }
         if (ambient && now > nextClock) { clock.Text = DateTime.Now.ToString("HH:mm"); date.Text = DateTime.Now.ToString("dddd, d MMMM"); nextClock = now + 1; }
         bool visible = WindowState != WindowState.Minimized;

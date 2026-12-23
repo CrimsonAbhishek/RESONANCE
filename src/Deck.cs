@@ -79,8 +79,6 @@ public partial class Player
         compactMode = Symbol("mode", "Presentation", () => Menu(compactMode, names, Theatre ? 2 : p.Presentation, Present));
         close = Symbol("x", "Close", Close, 17); min = Symbol("min", "Minimize", () => WindowState = WindowState.Minimized, 17);
         foreach (var button in new[] { compactMode, settings, expand, full, min, close }) tools.Children.Add(button);
-        fit = TextButton("Show original", () => Menu(fit, CinemaNames, p.Cinema, CinemaMode));
-        body.Children.Add(fit);
         controls.Children.Add(capsule); capsule.Child = deck; capsule.Background = Glass(217); capsule.BorderThickness = new(1); capsule.BorderBrush = Hairline;
         prev = Symbol("prev", "Previous  ·  Left", () => Command("prev")); next = Symbol("next", "Next  ·  Right", () => Command("next"));
         play = Symbol("play", "Play or pause  ·  Space", () => Command("toggle"));
@@ -154,7 +152,6 @@ public partial class Player
         if (big) ShowEl(sourceLabel, true);
         if (small) { ShowEl(source, true); ShowEl(sourceLabel, false); Box(source, width - 193 * factor, cy - 18, 42, 36); Box(timeline, tx - 8, ty, tl - 46, 36); Box(total, tl - clockSpace - 46, 3, clockSpace, 30); seek.Width = Math.Max(30, tl - clockSpace * 2 - 46); }
         foreach (var btn in new[] { lyrics, soundButton, lighting }) btn.Content = Glyph(btn == lyrics ? "lyric" : btn == lighting ? "light" : "vol", 20 * factor);
-        Box(fit, w >= 1060 ? w * .5 + 158 : w - 153, w >= 1060 ? 21 : big ? 61 : 59, 132, 34); fit.Background = Glass(193);
         return dh + inset + 6;
     }
     void PlaceSignature(double x, double y, double width, double scale)

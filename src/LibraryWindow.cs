@@ -4,8 +4,9 @@ public partial class Player
     Library library;
     Workspace browser;
     BitmapSource manual;
-    static readonly string[] CinemaNames = ["Automatic", "Gallery", "Cinema Fill", "Living Cinema"];
+#if REVIEW
     void CinemaMode(int mode) { p.Cinema = mode; p.Fill = mode != 1; Apply(); }
+#endif
     static string ImageFile(Track t) => Path.Combine(Preferences.Root, "Covers", (string.IsNullOrWhiteSpace(t.Album) ? t : t with { Title = "" }).Key + ".txt");
     static BitmapSource ReadImage(string path)
     {

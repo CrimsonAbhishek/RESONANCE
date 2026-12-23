@@ -1,3 +1,7 @@
+# 0.12.6 · Playback motion
+
+Cinema automatically frames artwork over a live field. M toggles motion within RESONANCE. Timed lines lift through cue changes, and untimed lyrics are identified as reading text.
+
 # 0.12.5 · Cinematic lyric motion
 
 All eleven styles and Automatic Director use playback-timed phrase motion. The Windows motion check sampled 864 WPF frames with original fixture lyrics, including cue transitions, and compared pixels after seeking and pausing. No live Spotify test in this pass.

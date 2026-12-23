@@ -26,7 +26,7 @@ public partial class Player
     readonly Grid modesBar = new();
     readonly StackPanel tabs = Row();
     readonly List<Button> choices = [];
-    Button fit, compactMode;
+    Button compactMode;
     readonly Grid deck = new();
     readonly Border capsule = new();
     readonly Grid tools = new();
@@ -43,7 +43,7 @@ public partial class Player
     void MakeScene()
     {
         root.Background = wash2; root.Children.Add(backdrop);
-        foreach (var child in new FrameworkElement[] { haze, veil, living, cinema, lastCinema, theatreShade, clockShade, footer, topShade }) backdrop.Children.Add(child);
+        foreach (var child in new FrameworkElement[] { haze, veil, cinema, lastCinema, living, theatreShade, clockShade, footer, topShade }) backdrop.Children.Add(child);
         veil.Background = wash;
         cinema.RenderTransformOrigin = new(.5, .5); cinema.RenderTransform = zoom;
         foreach (var img in new[] { cover, cinema, haze, miniature, lastCinema, lastCover }) RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
@@ -186,7 +186,7 @@ public partial class Player
         if (id == 3) { Ambient(true); return; }
         if (ambient) Ambient(false);
         p.Lyrics = id == 2; if (!p.Lyrics) p.Presentation = id;
-        Wake(); Apply(); Reveal(art); Reveal(copy); Reveal(lyricPane); Reveal(cinema, 600);
+        Wake(); Apply(); Reveal(art); Reveal(copy); Reveal(lyricPane); Reveal(cinema, 600); MotionStatus();
     }
     internal static bool FillAllowed(int mode, int width, int height, double targetW, double targetH, bool restricted)
     {
@@ -202,31 +202,31 @@ public partial class Player
         bool film = !lyric && p.Presentation == 1 && !ambient;
         int field = ambient ? p.AmbientCanvas ? 0 : 2 : lyric ? p.LyricBackdrop : p.CanvasMode;
         var dpi = VisualTreeHelper.GetDpi(this);
-        bool sufficient = activeArt != null && FillAllowed(p.Cinema, activeArt.PixelWidth, activeArt.PixelHeight, w * dpi.DpiScaleX, h * dpi.DpiScaleY, fromNetwork);
-        bool fill = p.Fill && sufficient;
-        bool gallery = film && (!p.Fill || p.Cinema == 1);
-        if (film) field = gallery ? 3 : 0;
+        // Legacy Gallery/Fill preferences no longer bypass the motion surface.
+        if (film) field = 0;
         if (track?.Stream != null) field = 3;
         bool qualified=activeArt!=null&&FillAllowed(0,activeArt.PixelWidth,activeArt.PixelHeight,w*dpi.DpiScaleX,h*dpi.DpiScaleY,fromNetwork);
         if(field==2&&!qualified)field=0;
-        bool backdropArt=film?fill:(ambient||lyric)&&field==2&&qualified;
+        bool backdropArt = qualified && track?.Stream == null && (film || (ambient || lyric) && field == 2);
         if(!backdropArt||lastCinema.Source is BitmapSource prev && !FillAllowed(2,prev.PixelWidth,prev.PixelHeight,w*dpi.DpiScaleX,h*dpi.DpiScaleY,fromNetwork))lastCinema.Source=null;
         bool framed = !ambient && !lyric && !backdropArt;
-        bool animate = (field == 0 || field == 1) && !backdropArt && (!film || p.Fill);
+        bool animate = field != 3 && track?.Stream == null;
         InspectArt(w*dpi.DpiScaleX,h*dpi.DpiScaleY,backdropArt,animate);
         var ratio = activeArt is { } img ? (double)img.PixelWidth / img.PixelHeight : 1;
         signature = framed && !film && w >= 896 && h >= 525 && !p.Centered;
         ShowEl(cinema, backdropArt); ShowEl(lastCinema, backdropArt);
         ShowEl(haze, !animate && !backdropArt && field != 3); ShowEl(living, animate);
+        // A translucent moving field lights qualified full-bleed art without resampling it.
+        living.Opacity = backdropArt ? .24 : 1;
         ShowEl(theatreShade, lyric || field == 3 || signature);
-        theatreShade.Background = gallery ? new LinearGradientBrush(Color.FromArgb(110, targetA.R, targetA.G, targetA.B), Color.FromArgb(72, targetB.R, targetB.G, targetB.B), 122) : lyric ? Glass((byte)(backdropArt ? 162 : 74)) : signature ? new LinearGradientBrush(Color.FromArgb(0, 6, 7, 9), Color.FromArgb(138, 6, 7, 9), 0) : Glass(190);
+        theatreShade.Background = lyric ? Glass((byte)(backdropArt ? 162 : 74)) : signature ? new LinearGradientBrush(Color.FromArgb(0, 6, 7, 9), Color.FromArgb(138, 6, 7, 9), 0) : Glass(190);
         ShowEl(topShade, true); veil.Opacity = film ? .55 : .69;
         cinema.RenderTransformOrigin = tones.Focus;
         footer.Background = ambient ? Shade((0, 33), (.35, 63), (.7, 103), (1, 181)) : backdropArt ? Shade((0, 0), (.36, 0), (.59, 55), (.79, 196), (1, 226)) : signature ? Shade((0, 9), (.49, 0), (1, 80)) : Shade((0, 12), (.33, 0), (.69, 69), (1, 182));
         ShowEl(header, !ambient); ShowEl(art, framed || split);
         ShowEl(copy, !lyric && !ambient || ambient && p.ShowTrack && !lyric);
         ShowEl(clockPane, ambient && p.ShowClock); ShowEl(lyricPane, lyric);
-        double top = film && !fill && w < 1060 ? 102 : big ? 92 : 62, deckHeight = PlaceDeck(w, h, big), bottom = h - deckHeight;
+        double top = big ? 92 : 62, deckHeight = PlaceDeck(w, h, big), bottom = h - deckHeight;
         double avail = bottom - top, meta = big ? Math.Clamp(h * .138, 88, 152) : 88;
         bool longer = title.Text.Length > (big ? 36 : 25);
         double ts = (big ? Math.Clamp(h * (backdropArt ? .064 : .046), 29, 72) : backdropArt ? 34 : 26) * (longer ? .8 : 1);
@@ -241,7 +241,7 @@ public partial class Player
         if (split) { ah = Math.Min(avail * .78, aw / ratio); aw = ah * ratio; }
         if ((film || split) && activeArt != null)
         {
-            aw = Math.Min(aw * (gallery ? .90 : 1), activeArt.PixelWidth * 1.08 / dpi.DpiScaleX); ah = aw / ratio;
+            aw = Math.Min(aw, activeArt.PixelWidth * 1.08 / dpi.DpiScaleX); ah = aw / ratio;
         }
         if (signature) { aw = Math.Min(w * .431, (h - 140) * ratio) * p.CoverSize; ah = aw / ratio; }
         if(activeArt!=null&&!film&&!split){aw=Math.Min(aw,activeArt.PixelWidth*1.15/dpi.DpiScaleX);ah=aw/ratio;}
@@ -292,8 +292,7 @@ public partial class Player
             choices[i].Foreground = i == selected ? Brushes.White : Ink("#CECBCD");
         }
         lighting.Foreground = p.Light ? accent : Brushes.White; lyrics.Foreground = lyric ? accent : Brushes.White;
-        ShowEl(fit, film && track?.Stream == null); ShowEl(lyricButtons, !ambient && track?.Stream == null);
-        fit.Content = fill ? "Cinema Fill" : animate ? "Living Cinema" : "Gallery";
+        ShowEl(lyricButtons, !ambient && track?.Stream == null);
         ShowEl(marker, lyric && !ambient && w >= 1050);
         Box(marker, 24, 22, Math.Min(260, w * .225), 36);
         ShowEl(miniature, activeArt != null); Box(miniature, 0, 0, 36, 36); miniature.Clip = new RectangleGeometry(new(0, 0, 36, 36), 6, 6); legend.Margin = new(46, 0, 0, 0);

@@ -8,12 +8,12 @@ internal sealed partial class LyricScene
 
     public double Transition(double previousSpan)
     {
-        if (Index < 1 || still || quiet || Overflow || Silent || style == 1 || (style == 2 && timed) ||
+        if (Index < 1 || still || quiet || Overflow || Silent || (timed && style is 1 or 2) ||
             Math.Min(previousSpan, Span) < .46) return 0;
         double window = Math.Min(previousSpan, Span);
         // Leave a longer beat between clauses when both cues have room for it.
         bool stop = previous?.TrimEnd() is { Length: > 0 } phrase && ".!?؟।۔…".Contains(phrase[^1]);
-        double length = style is 3 or 9 ? .44 : style == 0 ? .34 : .26;
+        double length = style is 3 or 9 ? .44 : style == 0 ? .38 : .32;
         return Math.Min(length + (stop && window > 2 ? .055 : 0), window * .18);
     }
 
@@ -124,7 +124,7 @@ internal sealed partial class LyricScene
         bool hold = still || Silent || Span < .36;
         // Never skip Cue. Word highlights can change after every plane has landed.
         // Exact-word scenes cannot delay the next cue with a crossfade.
-        bool direct = style == 1 || (style == 2 && timed);
+        bool direct = timed && style is 1 or 2;
         double release = hold || quiet || next.Length == 0 ? 0 :
             Ease(1 - (Span - age) / Math.Min(.24, Span * .16));
         if (panel != null)
@@ -264,7 +264,12 @@ internal sealed partial class LyricScene
                         y -= side * room * drift;
                         break;
                 }
-                if (!quiet && !direct) opacity *= .7 + .3 * Ease(step);
+                if (!direct)
+                {
+                    // Lift the incoming line within the measured lane, including line-only karaoke.
+                    y += room * .72 * (1 - Ease(step)) - room * .55 * release;
+                    if (!quiet) opacity *= .54 + .46 * Ease(step);
+                }
                 if (direct)
                 {
                     scale *= 1 - .055 * release;

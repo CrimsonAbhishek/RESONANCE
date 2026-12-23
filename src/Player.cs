@@ -90,7 +90,7 @@ public partial class Player : Window
         Loaded += async (_, _) =>
         {
             if (Height > SystemParameters.WorkArea.Height) { Height = SystemParameters.WorkArea.Height; Top = SystemParameters.WorkArea.Top; }
-            Layout(); Schedule(true);
+            Layout(); Schedule(true); MotionStatus();
             SystemEvents.SessionSwitch += Session; SystemEvents.PowerModeChanged += Power;
 #if REVIEW
             if (Environment.GetEnvironmentVariable("RESONANCE_RUN") is not ("isolation" or "tour121" or "stream" or "native" or "endurance" or "performance"))
@@ -187,7 +187,9 @@ public partial class Player : Window
         empty.Text = r.Status; ShowEl(empty, missing);
         network.Content = p.Online ? "Try again" : "Enable online lyrics";
         ShowEl(network, missing && Tagged && !r.Status.StartsWith("Searching"));
-        credit.Text = missing ? "" : r.Status;
+        credit.Text = missing ? "" : double.IsNaN(r.Lines[0].At) ? r.Status + " · Untimed text" : r.Status;
+        if (!missing && Theatre && double.IsNaN(r.Lines[0].At))
+            Notice("No lyric timestamps available  ·  Scroll to read");
         ShowEl(keep, r.Storable && r.Raw != null);
         Layout();
     }
@@ -226,6 +228,11 @@ public partial class Player : Window
         if (!CanFinish(captured) || p.Source != sourceId) return;
         if (!string.IsNullOrEmpty(error)) Notice(error);
         await Refresh();
+    }
+    void MotionStatus()
+    {
+        if (Reduce) Notice("Reduced motion on  ·  Press M to animate in RESONANCE");
+        else if (p.Flow == 0) Notice("Canvas speed is zero  ·  Settings → Living Canvas");
     }
     void Save() { try { p.Save(Preferences.FileName); } catch { Notice("Settings could not be saved"); } }
     void ToggleLight() { p.Light = !p.Light; Apply(); if (p.Light && Reduce) Notice("Static light · Reduced motion is on in Accessibility"); }

@@ -1,4 +1,4 @@
-# RESONANCE 0.12.5 · Quick start
+# RESONANCE 0.12.6 · Quick start
 
 Extract the ZIP to a writable folder and launch RESONANCE.exe manually. Verify the checksum of this unsigned build against a trusted source. Keep Windows security protections enabled.
 
@@ -26,7 +26,7 @@ Choose **Lyrics → Animation → Automatic Director** to change composition bet
 
 Press **1** for album, **2** for Cinema, **3** for lyrics, **4** for ambient. **F11** toggles fullscreen. **Esc** exits it. Space plays or pauses. Arrow keys change tracks. Press comma for preferences. **E** expands the player.
 
-Automatic framing uses Living Cinema for insufficient source pixels. Gallery keeps the entire cover on a complementary background. Cinema Fill crops only when allowed and the image is large enough. Living Cinema pairs a framed sleeve with animated colours. Choose an authorized local image in Artwork. Fallback files may be named cover.jpg, folder.jpg, cover.png or folder.png.
+Press **M** to switch reduced motion on or off in RESONANCE only. Set Living Canvas speed above zero for moving gradients. Untimed text uses the scrolling reader. Cinema now frames covers automatically and only crops when permitted, sufficiently detailed and close to the display aspect ratio. Choose an authorized local image in Artwork. Fallback files may be named cover.jpg, folder.jpg, cover.png or folder.png.
 
 For local lyrics, put a UTF-8 .lrc alongside the audio with the same base filename, or import an LRC, enhanced LRC or text file. Manual imports have priority. Adjust per-track timing in Lyrics. Automatic LRCLIB and high-resolution artwork requests are separate opt-ins. Online streams use a restricted presentation.
 
