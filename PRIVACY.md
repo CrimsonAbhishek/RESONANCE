@@ -1,3 +1,9 @@
+# Universal Sync 0.13.0
+
+With automatic lyrics enabled, recognized browser music can send normalized artist, song, album and duration to LRCLIB. Explicit Lyrics mode relaxes the music signal requirement. Imported subtitles remain in the profile Captions directory, indexed by local path or metadata hash and duration. Delete that directory with the app closed to clear copies.
+
+Optional setup contacts GitHub and Hugging Face and their download hosts. No audio is involved. The verified archives and model remain under Speech-1.8.2 in the profile. Remove this folder while closed to uninstall. Speech consent is session-only. Local recognition feeds RESONANCE process-loopback PCM over a private pipe to whisper-cli. No raw audio or transcript files are saved. Visual analysis has separate output-mix settings.
+
 # Privacy · Polaris 0.12.2
 
 RESONANCE runs on demand. It has no telemetry, advertising, account, update check or background service. A fresh profile makes no application requests for artwork or lyrics until you opt in. Existing LRCLIB preferences migrate from previous versions. Artwork has independent consent.

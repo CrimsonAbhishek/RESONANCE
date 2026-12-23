@@ -127,7 +127,7 @@ class VerseView : Grid
             if (reading.Content is TextBlock text) text.FontSize = Math.Clamp(ActualHeight * .065, 17, 42) * p.TextSize;
             return;
         }
-        var next = (RenderSize, p.Style, p.TextSize, p.Reduce, p.ReduceFlash, VisualTreeHelper.GetDpi(this).PixelsPerDip, tint);
+        var next = (RenderSize, Lines[0].Caption ? 9 : p.Style, p.TextSize, p.Reduce, p.ReduceFlash, VisualTreeHelper.GetDpi(this).PixelsPerDip, tint);
         if (next != spec)
         {
             InvalidateScene();
@@ -161,5 +161,11 @@ class VerseView : Grid
         if (priorPose == current) priorPose=null;
         current.Pose(pos);
         current.Composite(phase, false, current.Reverse);
+        if (Lines[0].Caption && !p.Reduce && !p.ReduceFlash && index>=0 && index+1<Lines.Length &&
+            Lines[index+1].Text.Length==0 && !current.Silent)
+        {
+            var amount = Math.Clamp((Lines[index+1].At-pos)/Math.Min(.22,current.Span*.24),0,1);
+            current.Surface.Opacity *= amount*amount*(3-2*amount);
+        }
     }
 }

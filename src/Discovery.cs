@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Threading;
 
 record LookupResult(Verse[] Lines, string Status, string Raw = null, bool Storable = false, bool Miss = false,
-    bool Cacheable = true, TimeSpan? RetryAfter = null);
+    bool Cacheable = true, TimeSpan? RetryAfter = null, bool ImportedCaption = false);
 
 interface ILyricProvider
 {
@@ -45,10 +45,11 @@ sealed class LrcLib : ILyricProvider
     {
         if (x.ValueKind != JsonValueKind.Object || !double.IsFinite(seconds) ||
             !x.TryGetProperty("duration", out var duration) || duration.ValueKind != JsonValueKind.Number ||
-            !duration.TryGetDouble(out var d) || !double.IsFinite(d) || d <= 0 || Math.Abs(d - seconds) > 3) return -1;
+            !duration.TryGetDouble(out var d) || !double.IsFinite(d) || d <= 0 || (Math.Abs(d - seconds) > 3 && !(t.Video && seconds > d && seconds - d <= Math.Min(25,d*.15)))) return -1;
         string name=Field(x,"trackName"), artist=Field(x,"artistName");
-        string title=Canon(Feature.Replace(t.Title,""));
-        if(title=="" || title!=Canon(Feature.Replace(name,"")) || string.IsNullOrWhiteSpace(artist))return -1;
+        string KeyTitle(string name) => Canon(Feature.Replace(t.Video ? BrowserSong.VersionKey(name) : name,""));
+        string title=KeyTitle(t.Title);
+        if(title=="" || title!=KeyTitle(name) || string.IsNullOrWhiteSpace(artist))return -1;
         var left=Credits(t.Title,t.Artist);
         var right=Credits(name,artist);
         if(left.Length==0||right.Length==0||left[0]!=right[0])return -1;
@@ -61,6 +62,9 @@ sealed class LrcLib : ILyricProvider
         if(album.Length>0 && other.Length>0 && album!=other &&
             (!complete || Math.Abs(d-seconds)>1 || Edition.IsMatch(t.Album) || Edition.IsMatch(Field(x,"albumName"))))return -1;
         bool confirmed = album.Length > 0 && album == other;
+        if(t.Video && complete && seconds - d > 1.65 && (album.Length==0 || confirmed) &&
+           !Edition.IsMatch(Field(x,"albumName")) && Field(x,"syncedLyrics").Length>0)
+            return 65 - (int)Math.Round(seconds-d);
         if(!confirmed && !(extraCredits && other.Length==0 && (Field(x,"syncedLyrics").Length>0||Field(x,"plainLyrics").Length>0))
             && (!complete || Math.Abs(d-seconds)>1.65))return -1;
         return (complete?80:70) + (confirmed ? 15 : 0) + (Field(x, "syncedLyrics").Length > 0 ? 4 : 0) - (int)Math.Round(Math.Abs(d - seconds));
@@ -87,7 +91,7 @@ sealed class LrcLib : ILyricProvider
         if (string.IsNullOrWhiteSpace(raw)) raw = Field(best.x, "plainLyrics");
         var lines = Lyrics.Parse(raw);
         return lines.Any(v => !string.IsNullOrWhiteSpace(v.Text))
-            ? new(lines, "LRCLIB", cacheable ? raw : null, cacheable, Cacheable: cacheable)
+            ? new(lines, track.Video && best.score < 65 ? "LRCLIB · check video offset" : "LRCLIB", cacheable ? raw : null, cacheable, Cacheable: cacheable)
             : Miss("No lyrics available");
     }
 
@@ -103,6 +107,8 @@ sealed class LrcLib : ILyricProvider
             : ["search?" + query];
         string primary=Regex.Split(t.Artist,@"(?i)[,;&]|\s+(?:feat\.?|ft\.?|featuring|with|x)\s+")[0].Trim();
         string simplified=Feature.Replace(t.Title,"").Trim();
+        if(t.Video && BrowserSong.VersionKey(simplified)!=simplified)
+            simplified=BrowserSong.VersionKey(simplified).Split(" Remaster ")[0].Trim();
         if(primary.Length>0 && simplified.Length>0 && (primary!=t.Artist || simplified!=t.Title))
             paths=[..paths,"search?track_name="+Uri.EscapeDataString(simplified)+"&artist_name="+Uri.EscapeDataString(primary)];
         if(simplified.Length>=4 && paths.Length<3)
@@ -167,11 +173,11 @@ sealed class Discovery(ILyricProvider provider, TimeProvider time = null)
     }
     public void Clear() { Stop(); memory.Clear(); }
 
-    public async Task Request(Track t, double duration, bool online, Action<LookupResult> set, bool retry = false, string source = "")
+    public async Task Request(Track t, double duration, bool online, Action<LookupResult> set, bool retry = false, string source = "", int mode = 0, string language = "")
     {
         if (!double.IsFinite(duration) || duration < 0) duration = 0;
         var key = t?.Key;
-        string request = key + "|" + online + "|" + source + "|" + (t?.EmbeddedLyrics != null) + "|" + t?.Revision;
+        string request = mode + "|" + language + "|" + t?.LocalPath + "|" + key + "|" + online + "|" + source + "|" + (t?.EmbeddedLyrics != null) + "|" + t?.Revision;
         var now = clock.GetUtcNow();
         bool same = identity == request && ProviderRules.SameLength(anchor, duration);
         if (!retry && same && now < recheck) return;
@@ -184,8 +190,35 @@ sealed class Discovery(ILyricProvider provider, TimeProvider time = null)
         pending = new();
         var token = pending.Token;
         if (t == null) { set(new([], "Waiting for music")); return; }
-        var imported = Lyrics.LoadImport(t, duration);
+        if (mode == 3) { set(new([], "Live AI")); return; }
+        var query = BrowserSong.Identify(t,source,mode == 1);
+        var imported = mode==2 ? [] : Lyrics.LoadImport(t, duration);
         if (imported.Length > 0) { set(new(imported, "Local lyrics")); return; }
+        LookupResult caption = null, plain = null;
+        if (mode != 1)
+        {
+            caption = await Task.Run(() =>
+            {
+                foreach (var file in Captions.Find(t,duration).OrderByDescending(x => x.Label == language))
+                {
+                    if (token.IsCancellationRequested) break;
+                    try { return new LookupResult(Captions.Read(file.Path), "Video captions · " + file.Label,
+                        ImportedCaption:file.Imported); }
+                    catch (Exception ex) { Diagnostic.Event("caption.read",ex); }
+                }
+                return null;
+            });
+            if (token.IsCancellationRequested) return;
+            if (mode==2 || caption?.ImportedCaption==true || query==null && mode==0)
+            {
+                set(caption ?? new([], "No captions available · import in Lyrics")); return;
+            }
+        }
+        void Resolve(LookupResult r)
+        {
+            if (r.Lines.Length>0 && double.IsFinite(r.Lines[0].At)) set(r);
+            else set(caption ?? (r.Lines.Length>0 ? r : plain ?? r));
+        }
         if (t.LocalPath != null)
         {
             var local = await Task.Run(() =>
@@ -207,27 +240,31 @@ sealed class Discovery(ILyricProvider provider, TimeProvider time = null)
                 return null;
             });
             if (token.IsCancellationRequested) return;
-            if (local != null) { set(local); return; }
+            if (local != null && double.IsFinite(local.Lines[0].At)) { set(local); return; }
+            plain=local;
         }
         var saved = Lyrics.Load(t, duration);
-        if (saved.Length > 0) { set(new(saved, "LRCLIB · offline")); return; }
+        if (saved.Length > 0 && double.IsFinite(saved[0].At)) { set(new(saved, "LRCLIB · offline")); return; }
+        if (saved.Length>0) plain ??= new(saved, "LRCLIB · offline");
+        if (!online && plain!=null) { Resolve(plain); return; }
+        if (query==null) { Resolve(new([], "No reliable song metadata · import lyrics")); return; }
         bool Matches(Entry e) => e.Key == key && ProviderRules.SameLength(e.Seconds, duration);
         memory.RemoveAll(e => e.Expiry <= now || retry && Matches(e));
         var cached = memory.FirstOrDefault(Matches);
         if (cached != null && (!cached.Result.Miss || online))
         {
             if (cached.Result.Miss) recheck = cached.Expiry;
-            set(cached.Result);
+            Resolve(cached.Result);
             return;
         }
-        if (!online) { set(new([], "Offline · no local lyrics")); return; }
-        if (duration < 1) { set(new([], "Waiting for the track duration")); return; }
-        set(new([], "Searching LRCLIB…"));
+        if (!online) { Resolve(new([], "Offline · no local lyrics")); return; }
+        if (duration < 1) { Resolve(new([], "Waiting for the track duration")); return; }
+        set(caption ?? plain ?? new([], "Searching LRCLIB…"));
         LookupResult answer;
         try
         {
             await Task.Delay(320, token);
-            answer = await provider.Find(t, duration, token);
+            answer = await provider.Find(query, duration, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
         catch (Exception ex)
@@ -255,6 +292,6 @@ sealed class Discovery(ILyricProvider provider, TimeProvider time = null)
             if (memory.Count >= 32) memory.RemoveAt(0);
             memory.Add(new(key, duration, expiry, answer));
         }
-        set(answer);
+        Resolve(answer);
     }
 }

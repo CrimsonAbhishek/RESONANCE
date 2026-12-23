@@ -1,3 +1,7 @@
+# 0.13.0 · Universal Sync
+
+Browser-aware song matching, a shared timestamped caption timeline with local language tracks, and optional local-file transcription. Four presentation modes and existing lyric styles remain available.
+
 # 0.12.6 · Playback motion
 
 Cinema automatically frames artwork over a live field. M toggles motion within RESONANCE. Timed lines lift through cue changes, and untimed lyrics are identified as reading text.

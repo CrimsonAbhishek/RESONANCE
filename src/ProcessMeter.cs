@@ -41,8 +41,10 @@ sealed class ProcessMeter : IDisposable
     public readonly Analyzer Meter = new();
     public volatile bool Failed, Running;
     public double Attack, Release;
-    public ProcessMeter(Preferences p)
+    readonly Action<byte[],int> speech;
+    public ProcessMeter(Preferences p,Action<byte[],int> speech=null)
     {
+        this.speech=speech;
         Attack = p.Attack; Release = p.Release;
         Finished = Task.Run(Run);
     }
@@ -67,7 +69,7 @@ sealed class ProcessMeter : IDisposable
             using var registration=limit.Token.Register(()=>callback.Ready.TrySetCanceled());
             using var client = new AudioClient(await callback.Ready.Task.ConfigureAwait(false));
             token.ThrowIfCancellationRequested();
-            var wave = new WaveFormat(44100, 16, 2);
+            var wave = speech==null ? new WaveFormat(44100,16,2) : new WaveFormat(16000,16,1);
             var format = new AudioFormat(44100, 2, 2, false);
             client.Initialize(AudioClientShareMode.Shared, AudioClientStreamFlags.Loopback | AudioClientStreamFlags.EventCallback | AudioClientStreamFlags.AutoConvertPcm, 200000, 0, wave, Guid.Empty);
             client.SetEventHandle(pulse.SafeWaitHandle.DangerousGetHandle());
@@ -84,11 +86,12 @@ sealed class ProcessMeter : IDisposable
                         var samples = capture.GetBuffer(out int frames, out var flags);
                         try
                         {
-                            int n = checked(frames * 4);
+                            int n = checked(frames * wave.BlockAlign);
                             if (n <= 0 || n > buffer.Length) continue;
                             if (flags.HasFlag(AudioClientBufferFlags.Silent)) Array.Clear(buffer, 0, n);
                             else Marshal.Copy(samples, buffer, 0, n);
-                            format.Process(buffer.AsSpan(0, n), Meter, Volatile.Read(ref Attack), Volatile.Read(ref Release));
+                            if(speech!=null)speech(buffer,n);
+                            else format.Process(buffer.AsSpan(0, n), Meter, Volatile.Read(ref Attack), Volatile.Read(ref Release));
                         }
                         finally { capture.ReleaseBuffer(frames); }
                     }

@@ -1,3 +1,9 @@
+# 0.13.0 · Universal Sync
+
+38 headless checks and 133 Windows regression PASS lines. Browser matching and edition checks use controlled metadata. The real Chrome media session test used a local HTML page playing original audio. No live YouTube, YouTube Music, Spotify network lookup or OAuth test. Spotify metadata regression, clock rates and reverse seeks were tested locally.
+
+Isolated production checks during development showed WebVTT overlap, Unicode, moving backgrounds and live local-file English transcription through process loopback. Used the upstream whisper.cpp JFK sample, not a newly recorded speaker. CPU archive and Tiny model downloaded and SHA-256 checked separately, then staged in the isolated profile. In-app download UI, CUDA, Hindi speech and translation not verified.
+
 # 0.12.6 · Production playback
 
 Code 186e755. Windows client animation was off. Saved profiles differed on Reduce and the live primary profile had Reduce=false, Flow=.84, Motion=false and Fill=false. The legacy no-fill path forced static Gallery. Motion controls the cover only. REVIEW forced motion on. An untimed Spotify result also reproduced static reading text. No evidence that one switch caused every instance. Cinema now ignores legacy framing switches. M changes only app motion. Untimed lyrics stay readable without fabricated cues.

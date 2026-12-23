@@ -2,7 +2,10 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-record Verse(double At, string Text, (double At, string Text)[] Words);
+record Verse(double At, string Text, (double At, string Text)[] Words)
+{
+    public bool Caption { get; init; }
+}
 
 static class Lyrics
 {

@@ -1,3 +1,7 @@
+## Optional speech components
+
+Downloaded separately on request. [whisper.cpp v1.8.2](https://github.com/ggml-org/whisper.cpp/tree/v1.8.2) and [Whisper multilingual Tiny](https://huggingface.co/ggerganov/whisper.cpp) use the MIT license. See [runtime license](https://github.com/ggml-org/whisper.cpp/blob/v1.8.2/LICENSE) and [model license](https://github.com/openai/whisper/blob/main/LICENSE). Optional NVIDIA CUDA components are subject to NVIDIA terms. Neither the runtime nor the weights are bundled.
+
 # Dependencies and assets
 
 | Component | Version | Terms and origin |

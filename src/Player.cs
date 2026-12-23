@@ -116,7 +116,7 @@ public partial class Player : Window
         PreviewKeyDown += Keys;
         Closing += (_, _) =>
         {
-            closing = true; library.Close(); ++epoch; Schedule(false); poll.Stop(); media.Dispose(); StopArt();
+            closing = true; StopSpeech(); setupCancel?.Cancel(); library.Close(); ++epoch; Schedule(false); poll.Stop(); media.Dispose(); StopArt();
             SystemEvents.SessionSwitch -= Session; SystemEvents.PowerModeChanged -= Power;
             discovery.Stop(); DropHalos(); sound.Dispose(); Save();
         };
@@ -136,6 +136,9 @@ public partial class Player : Window
         keep = TextButton("Keep offline", KeepCopy);
         styleButton = TextButton("Style", () => { section = "Lyrics"; OpenSettings(); });
         foreach (var item in new UIElement[] { credit, styleButton, TextButton("Studio", OpenStudio), keep }) lyricButtons.Children.Add(item);
+        textMode = TextButton(TextModes[p.TextMode], () => Menu(textMode, TextModes, p.TextMode, ChooseText));
+        textMode.ToolTip = "Text source · Automatic, Lyrics, Captions or Live AI";
+        lyricButtons.Children.Insert(1,textMode);
         lyricButtons.HorizontalAlignment = HorizontalAlignment.Center; lyricButtons.VerticalAlignment = VerticalAlignment.Bottom;
         lyricPane.Children.Add(lyricButtons); verses.Margin = new(0, 0, 0, 46);
         message.TextWrapping = TextWrapping.Wrap; message.Background = Panel; message.Padding = new(14, 9, 14, 9);
@@ -155,7 +158,7 @@ public partial class Player : Window
         artist.Text = string.IsNullOrWhiteSpace(track?.Artist) ? track == null ? p.Library ? "Open Library to select a track" : "Start playback in a music app" : "Unknown artist" : track.Artist;
         album.Text = track?.Album ?? "";
         foreach (var t in new[] { title, artist, album }) t.ToolTip = t.Text;
-        if (changed) { discovery.Stop(); StopArt(); }
+        if (changed) { StopSpeech(); discovery.Stop(); StopArt(); verses.Reset([]); result=null; }
         ++coverRequest;
         manual = null;
         pendingOverride = track != null && track.Stream == null && File.Exists(ImageFile(track));
@@ -171,8 +174,11 @@ public partial class Player : Window
             if (force || result?.Status != "Audius · lyrics unavailable") Receive(new([], "Audius · lyrics unavailable"));
             return;
         }
-        _ = discovery.Request(track, media.Duration, p.Online && Tagged, Receive, force, media.Source);
-        if (!pendingOverride && manual == null) _ = artwork.Request(track, media.Duration, media.DecodeSize, p.OnlineArtwork && Tagged, ArtResult, false, media.Source);
+        if (!Equals(textMode.Content,TextModes[p.TextMode])) textMode.Content=TextModes[p.TextMode];
+        var browser = !p.Library && BrowserSong.IsBrowser(media.Source);
+        var canLookup = Tagged || browser && track != null && !string.IsNullOrWhiteSpace(track.Title);
+        _ = discovery.Request(track, media.Duration, p.Online && canLookup, ResolveText, force, media.Source, p.TextMode,p.CaptionLanguage);
+        if (!pendingOverride && manual == null) _ = artwork.Request(track, media.Duration, media.DecodeSize, p.OnlineArtwork && Tagged && (!browser || BrowserSong.Identify(track,media.Source)!=null), ArtResult, false, media.Source);
     }
     void Receive(LookupResult r)
     {
@@ -186,8 +192,10 @@ public partial class Player : Window
         bool missing = r.Lines.Length == 0;
         empty.Text = r.Status; ShowEl(empty, missing);
         network.Content = p.Online ? "Try again" : "Enable online lyrics";
-        ShowEl(network, missing && Tagged && !r.Status.StartsWith("Searching"));
-        credit.Text = missing ? "" : double.IsNaN(r.Lines[0].At) ? r.Status + " · Untimed text" : r.Status;
+        ShowEl(network, p.TextMode < 2 && missing && Tagged && (!BrowserSong.IsBrowser(media.Source) || BrowserSong.Identify(track,media.Source,p.TextMode==1)!=null) && !r.Status.StartsWith("Searching"));
+        credit.Text = missing ? "" : r.Lines[0].Caption ? r.Status : double.IsNaN(r.Lines[0].At) ? "Unsynced lyrics" : "Synced lyrics";
+        credit.ToolTip = r.Status;
+        if (r.Status.Contains("check video offset")) Notice("Check video timing · adjust This track in Lyrics");
         if (!missing && Theatre && double.IsNaN(r.Lines[0].At))
             Notice("No lyric timestamps available  ·  Scroll to read");
         ShowEl(keep, r.Storable && r.Raw != null);
@@ -209,15 +217,29 @@ public partial class Player : Window
     void ImportLyrics()
     {
         if (track == null) { Notice("Select a music source first"); return; }
-        var dlg = new OpenFileDialog { Filter = "Lyrics|*.lrc;*.txt" }; var t = track; var length = media.Duration;
+        var dlg = new OpenFileDialog { Filter = "Lyrics and captions|*.lrc;*.txt;*.srt;*.vtt;*.webvtt;*.sbv" }; var t = track; var length = media.Duration;
         if (dlg.ShowDialog(this) != true) return;
         try
         {
-            if (new FileInfo(dlg.FileName).Length > 262144) throw new FormatException();
-            Lyrics.StoreImport(t, File.ReadAllText(dlg.FileName, new System.Text.UTF8Encoding(false, true)), length);
-            if (track?.Key == t.Key) Discover(true);
+            var ext=Path.GetExtension(dlg.FileName).ToLowerInvariant();
+            if (ext == ".txt" && new FileInfo(dlg.FileName).Length<=1048576)
+            {
+                try { Captions.Read(dlg.FileName); ext=".vtt"; } catch (FormatException) { }
+            }
+            if (ext is ".lrc" or ".txt")
+            {
+                if (new FileInfo(dlg.FileName).Length > 262144) throw new FormatException();
+                Lyrics.StoreImport(t, File.ReadAllText(dlg.FileName, new System.Text.UTF8Encoding(false, true)), length);
+                if(track?.Key == t.Key) p.TextMode=0;
+            }
+            else
+            {
+                string label=Captions.Import(t,length,dlg.FileName);
+                if(track?.Key == t.Key){p.CaptionLanguage=label; p.TextMode=Lyrics.LoadImport(t,length).Length>0?2:0;}
+            }
+            if (track?.Key == t.Key) { Save(); Discover(true); if(prefs!=null)RenderSettings(); }
         }
-        catch { Notice("Choose a UTF-8 lyric file under 256 KB"); }
+        catch { Notice("Check timestamps and encoding · lyrics 256 KB, subtitles 1 MB"); }
     }
     async void Command(string action, double value = 0)
     {

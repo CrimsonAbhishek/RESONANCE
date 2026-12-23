@@ -53,6 +53,28 @@ public partial class Player
             var credit=new Track("Song","Composer","Film [Deluxe Edition]",null);
             Assert(LrcLib.Match(singleCredit.RootElement,credit,274,false).Lines.Length==1 &&
                 LrcLib.Score(singleCredit.RootElement,credit,276)<0,"single primary credit without album, bounded duration");
+            var video=new Track("A – रात (Official Video) [HD]","Channel","",null);
+            var clean=BrowserSong.Identify(video,"chrome.exe");
+            Assert(clean?.Title=="रात" && clean.Artist=="A" && clean.Video,"browser regional title and artist");
+            Assert(BrowserSong.Identify(new("गीत","कलाकार - Topic","",null),"msedge.exe")?.Artist=="कलाकार","YouTube Music Topic");
+            Assert(BrowserSong.Identify(new("Song","Singer","",null),"YouTube Music")?.Title=="Song","music app tags");
+            Assert(BrowserSong.Identify(video with {Title="News - Episode 2 (Official Video)"},"firefox.exe")==null &&
+                BrowserSong.Identify(video with {Title="Channel - Field notes", Artist=""},"Chrome")==null,"reject nonmusic browser titles");
+            Assert(BrowserSong.Identify(video,"Spotify.exe")==video,"Spotify metadata unchanged");
+            Assert(BrowserSong.Identify(video with {Title="A - Night (Live) [Official Video]"},"Chrome").Title=="Night (Live)","retain edition");
+            using var entry=JsonDocument.Parse("""{"trackName":"रात","artistName":"A","duration":180,"syncedLyrics":"[00:01]Test"}""");
+            Assert(LrcLib.Score(entry.RootElement,clean,193)>0 && LrcLib.Score(entry.RootElement,clean,218)<0 &&
+                LrcLib.Score(entry.RootElement,clean with{Video=false},193)<0,"bounded introduction allowance limited to video");
+            var srt=Captions.Parse("1\n00:00:01,500 --> 00:00:03,000\nहवा\nwind\n\n2\n00:00:02,000 --> 00:00:04,100\nبادل");
+            Assert(srt.Length==4 && srt[1].Text=="हवा\nwind\nبادل" && srt[2].Text=="بادل" && srt[3].Text=="" && srt[3].At==4.1,"SRT overlaps and exact endings");
+            var vtt=Captions.Parse("WEBVTT\n\n1\n00:01.000 --> 00:02.300 align:start\n<i>One</i> &amp; two\n\n00:05.100 --> 00:06.800\nThree");
+            Assert(vtt[0].Text=="One & two" && vtt[Choreography.Find(vtt,4)].Text=="" && Choreography.Find(vtt,1.2)==0,"VTT tags, gap and backward seek");
+            Assert(Captions.Parse("0:00:00.100,0:00:01.200\nMorning")[1].At==1.2 &&
+                Captions.Parse("[00:01] First\n[00:04] Second")[1].At==4,"SBV and timestamped transcript");
+            Assert(LrcLib.Canon(BrowserSong.VersionKey("Night (Remastered 2021)"))==LrcLib.Canon(BrowserSong.VersionKey("Night - 2021 Remaster")) &&
+                LrcLib.Canon(BrowserSong.VersionKey("Night (Remastered 2021)"))!="night","remaster normalization preserves version");
+            Assert(Media.Clock(12,2,1.5,true,100)==15 && Media.Clock(12,2,1.5,false,100)==12 &&
+                Media.Clock(12,2,1,true,100)==14,"caption clock respects rate pause and resume");
             return 0;
         }catch(Exception ex){output.WriteLine("FAIL "+ex);return 1;}
     }

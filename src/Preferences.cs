@@ -26,6 +26,9 @@ class Preferences
     public static string FileName => Path.Combine(Root, "preferences-11.json");
     public static string Cache => Path.Combine(Root, "Lyrics");
     public int Schema = 11;
+    public int TextMode;
+    public bool TranslateSpeech;
+    public string CaptionLanguage = "";
     public bool Centered, OnlineArtwork, ReduceFlash, ManualPalette, AmbientCanvas = true, ShowClock = true;
     public bool Library, MixAudio;
     public int Cinema = 0, Direction;
@@ -54,7 +57,7 @@ class Preferences
         var p = JsonSerializer.Deserialize<Preferences>(raw, options) ?? throw new FormatException();
         if (p.Displays == null || p.Displays.Any(x => x.Value == null || x.Key.Length > 1024 || string.IsNullOrWhiteSpace(x.Key))) throw new FormatException();
         if (!root.TryGetProperty("Schema", out _)) { p.OnlineArtwork = false; p.Schema = 11; }
-        if (p.Schema != 11 || p.Direction is < 0 or > 4 || p.FocusX is < 0 or > 1 || p.FocusY is < 0 or > 1 || p.Cinema is < 0 or > 3 || p.CanvasMode is < 0 or > 3 || p.LyricBackdrop is < 0 or > 3 || p.ClockPosition is < 0 or > 2 ||
+        if (p.TextMode is < 0 or > 3 || p.CaptionLanguage == null || p.CaptionLanguage.Length > 256 || p.Schema != 11 || p.Direction is < 0 or > 4 || p.FocusX is < 0 or > 1 || p.FocusY is < 0 or > 1 || p.Cinema is < 0 or > 3 || p.CanvasMode is < 0 or > 3 || p.LyricBackdrop is < 0 or > 3 || p.ClockPosition is < 0 or > 2 ||
             p.Flow is < 0 or > 2.5 || p.Colour is < 0 or > 2 || p.Diffusion is < 0 or > 1 || p.Depth is < 0 or > 1 ||
             p.CanvasAudio is < 0 or > 1 || p.Brightness is < .15 or > 1.3 || p.CoverSize is < .5 or > 1 || p.ClockSize is < .55 or > 1.4) throw new FormatException();
         if (document.RootElement.TryGetProperty("Thickness", out _))

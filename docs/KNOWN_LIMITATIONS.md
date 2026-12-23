@@ -1,3 +1,10 @@
+# Universal Sync 0.13.0
+
+- Windows exposes media metadata, not a stable YouTube video ID. Detection can miss songs, and videos with identical metadata and duration can share an import. Remaster and live labels are retained for version checks. Intro offsets require manual correction.
+- No YouTube subtitle download. Import files you can lawfully use. WebVTT styling and positioning are not reproduced. UTF-8 recommended. Subtitle files are limited to 1 MiB and bounded simultaneous cues.
+- Live AI is for native local playback only on Windows systems supporting process capture. No browser, microphone, Audius or desktop-mix recognition. Four-second audio blocks can split words. One waiting block is retained and overload can drop speech. Display timestamps reflect delayed delivery, not exact word timing. Short final blocks may be lost. Tiny can misidentify languages or speech. GPU package and driver compatibility unverified.
+- Older milestone notes follow.
+
 # Polaris 0.12.2 · Known limitations
 
 - Final standalone timing passed in two short runs. Earlier tests under concurrent load missed the target. The final scheduler can spend more CPU and allocations on recovery. No verified presentation-level FPS, concurrent gaming guarantee or repeat of the full endurance workload after the scheduling change.

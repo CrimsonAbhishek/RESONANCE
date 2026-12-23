@@ -1,4 +1,4 @@
-# RESONANCE 0.12.6 · Quick start
+# RESONANCE 0.13.0 · Quick start
 
 Extract the ZIP to a writable folder and launch RESONANCE.exe manually. Verify the checksum of this unsigned build against a trusted source. Keep Windows security protections enabled.
 
@@ -15,6 +15,14 @@ The deck controls native volume, progress, shuffle and repeat. Queue → Resume 
 ## Discover
 
 Review Audius terms and privacy in Discover. Enter a search or choose Trending and accept the connection dialog. Enter searches songs. For a name or a release title type your query and choose Artists or Albums, then pick a match. Check the artist handle and version before playing. Look for Load more after a full results page. The track menu offers related tracks, more from the artist and the original page. Disconnect cancels access and removes online queue entries while keeping local ones. Access is checked again at playback. An unavailable recording is never silently replaced. Only local queue entries survive restart. See PRIVACY.md for network details.
+
+## Universal Sync
+
+Press 3 and use Automatic, Lyrics, Captions or Live AI below the text. For a browser, select the playing session in Music sources. Enable automatic lyrics to allow LRCLIB lookups. If a title is ambiguous, choose Lyrics to try a clearly credited music video or import your own text. Adjust This track in Lyrics for an intro (negative delays the text).
+
+Import authorized SRT, WebVTT, SBV or timestamped TXT in Settings → Lyrics. Local sidecars can be named Song.en.srt or Song.hi.vtt beside Song.mp3. Choose Caption language when multiple files exist. TXT accepts a strictly increasing time followed by text on each line, for example [00:05] Welcome. Last open-ended text holds to track end. Use LRC for sung lines and enhanced LRC for verified word timings.
+
+For local files you may process, install Whisper Tiny in Settings → Lyrics. Setup downloads and verifies the CPU runtime and multilingual model (about 82 MB). Optional CUDA 12.4 uses another 457 MB. Enable speech for this session, then select Live AI. Translation is optional. Automatic uses speech only as a fallback after opt-in. Keep native playback volume audible. Recognition runs behind playback.
 
 ## Cinema and lyrics
 

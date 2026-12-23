@@ -283,8 +283,9 @@ public partial class Player
         Box(lyricPane, lx, ly, w - lx - (split ? w * .06 : lx), bottom - ly - 3);
         verses.Margin = new(0, 0, 0, ambient ? 0 : 45);
         styleButton.Content = w < 520 ? "Style" : styles[p.Style];
-        credit.MaxWidth = Math.Max(60, lyricPane.Width - 310); credit.ToolTip = credit.Text;
-        ShowEl(credit, lyricPane.Width > 500);
+        credit.MaxWidth = Math.Max(60, lyricPane.Width - 422); credit.ToolTip = result?.Status;
+        ShowEl(credit, lyricPane.Width > 610);
+        ShowEl(styleButton, lyricPane.Width > 335 && result?.Lines.FirstOrDefault()?.Caption!=true);
         int selected = lyric ? 2 : p.Presentation;
         for (int i = 0; i < choices.Count; i++)
         {

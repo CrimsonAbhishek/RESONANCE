@@ -143,7 +143,7 @@ public partial class Player
         if (closing) return;
         if (locked || suspended)
         {
-            ++epoch; Schedule(false); poll.Stop(); media.Invalidate(); discovery.Stop(); StopArt(); DropHalos(); sound.Dispose();
+            ++epoch; StopSpeech(); Schedule(false); poll.Stop(); media.Invalidate(); discovery.Stop(); StopArt(); DropHalos(); sound.Dispose();
             if (ambient) Ambient(false);
             return;
         }
@@ -202,7 +202,7 @@ public partial class Player
             if (p.Library) prev.IsEnabled = next.IsEnabled = play.IsEnabled = library.Items.Count > 0 || library.Queue.Count > 0;
             PlaybackIcon(p.Library ? library.Requested : media.Playing, iconScale > 0 ? iconScale : 23);
             seek.IsEnabled = (p.Library ? library.CanSeek : c?.IsPlaybackPositionEnabled == true) && media.Duration > 0;
-            positionAt = Now; position = media.Position; seek.Maximum = Math.Max(1, media.Duration); seek.Opacity = media.Duration > 0 ? 1 : .35; total.Text = TimeText(media.Duration);
+            SpeechClock(); positionAt = Now; position = media.Position; seek.Maximum = Math.Max(1, media.Duration); seek.Opacity = media.Duration > 0 ? 1 : .35; total.Text = TimeText(media.Duration);
             SetSource();
             changing = true; var v = p.Library ? library.Volume : sound.Volume; volume.IsEnabled = v >= 0; if (!volume.IsMouseCaptureWithin) volume.Value = Math.Max(0, v); changing = false;
             if (ambient) { clock.Text = DateTime.Now.ToString("HH:mm"); date.Text = DateTime.Now.ToString("dddd, d MMMM"); }

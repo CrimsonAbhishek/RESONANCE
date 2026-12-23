@@ -217,7 +217,23 @@ public partial class Player
 
             case "Lyrics":
                 ActionRow("Open Lyric Studio", OpenStudio);
-                ActionRow("Import lyrics for this track…", ImportLyrics);
+                ActionRow("Import lyrics or subtitles…", ImportLyrics);
+                var tracks = Captions.Find(track,media.Duration);
+                if (tracks.Length>0)
+                {
+                    var labels=tracks.Select(x=>x.Label).Distinct().Prepend("").ToArray();
+                    Pick("Caption language",labels.Select(x=>x==""?"Automatic":x).ToArray(),
+                        Array.IndexOf(labels,p.CaptionLanguage),i=>{p.CaptionLanguage=labels[i];p.TextMode=2;});
+                }
+                Hint("SRT, VTT, SBV or timestamped TXT · import authorized subtitles. Browser sessions do not expose YouTube caption files. Use Lyrics mode and This track for music video offsets.");
+                Sub("OFFLINE SPEECH");
+                Hint("Only local files playing in RESONANCE. No microphone or desktop mix. Recognition trails playback by several seconds.");
+                ActionRow(setupCancel!=null?"Cancel download":Speech.Installed?"Verify speech setup":"Install Whisper Tiny · 82 MB",SetupSpeech);
+                if(setupCancel==null && Speech.Installed && !Speech.HasGpu)ActionRow("Optional CUDA 12.4 · 457 MB",async ()=>await Setup(true));
+                setupText=Label(speechStatus,12);setupText.TextWrapping=TextWrapping.Wrap;page.Children.Add(setupText);
+                Flag("Translate to English", p.TranslateSpeech, x => {p.TranslateSpeech=x; StopSpeech(); discovery.Stop();});
+                ActionRow(speechAllowed?"Disable speech for session":"Enable speech for session",()=>{if(speechAllowed){speechAllowed=false;StopSpeech();}else AuthorizeSpeech();Discover(true);RenderSettings();});
+                Sub("LYRIC THEATRE");
                 lyricPreview = new VerseView { Height = 164, Margin = new(0, 0, 0, 8), Background = Ink("#202126") }; lyricPreview.Reset(Sample()); page.Children.Add(lyricPreview);
                 Pick("Animation", styles, p.Style, x => p.Style = x);
                 Pick("Backdrop", ["Living Canvas", "Monochrome", "Album art", "Obsidian"], p.LyricBackdrop, x => p.LyricBackdrop = x);
@@ -305,7 +321,7 @@ public partial class Player
                 Flag("Reduced motion", p.Reduce, x => p.Reduce = x, !SystemParameters.ClientAreaAnimation);
                 Hint("M toggles motion in RESONANCE. Starts with your Windows preference. Turn off for animated lyrics, artwork motion and reactive lighting. This switch affects RESONANCE only.");
                 Hint("Space     Play or pause\n←  →        Previous or next\nE              Change layout\nF11          Full screen\n1 – 4         Presentation modes\nG              Player lighting\nL               Lyrics\n,                Preferences\nEsc           Leave full screen or settings"); break;
-            default: Hint("RESONANCE    /    0.12.6   ·   Polaris\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
+            default: Hint("RESONANCE    /    0.13.0   ·   Polaris\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
         }
     }
 }
