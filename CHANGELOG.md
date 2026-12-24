@@ -1,3 +1,7 @@
+# 0.13.2 · Persistent captions
+
+Small rounded browser-follow window boundary, bounded accessibility recovery, stale caption expiry and shared Ambient visibility setting.
+
 # 0.13.1 · CaptionSync
 
 Opt-in visible YouTube CC, optional HTML5 native messaging, short live transitions and duplicate cue-sheet handling.

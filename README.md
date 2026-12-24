@@ -1,4 +1,4 @@
-# RESONANCE · CaptionSync 0.13.1
+# RESONANCE · CaptionSync 0.13.2
 
 **Brave YouTube** · Settings → Lyrics → Follow visible YouTube CC. Enable CC, keep the tab selected and press **3**. See [optional companion setup](CaptionBridge/README.md).
 

@@ -42,12 +42,14 @@ static class VisibleCaptions
         if(h==0)return absent;
         const TreeScope scope=TreeScope.Descendants;
         var doc=AutomationElement.FromHandle(h)?.FindFirst(scope,TypeOf(ControlType.Document));
-        if(doc==null || doc.Current.IsOffscreen || LiveCaptionClock.CleanTitle(doc.Current.Name)!=title ||
+        if(doc==null || doc.Current.IsOffscreen)return (null,"Caption access interrupted");
+        if(LiveCaptionClock.CleanTitle(doc.Current.Name)!=title ||
            doc.GetCurrentPropertyValue(ValuePattern.ValueProperty) is not string address ||
            !Uri.TryCreate(address,UriKind.Absolute,out var url) || url.Scheme!="https" ||
            url.Host is not ("www.youtube.com" or "youtube.com" or "music.youtube.com") || url.AbsolutePath!="/watch")return absent;
         var cc=doc.FindFirst(scope,Class("ytp-subtitles-button ytp-button"));
-        if(cc==null || !cc.Current.IsEnabled ||
+        if(cc==null)return (null,"Caption access interrupted");
+        if(!cc.Current.IsEnabled ||
             cc.GetCurrentPropertyValue(TogglePattern.ToggleStateProperty) is not ToggleState.On)
             return (null,"Enable CC in browser");
         var groups=doc.FindAll(scope,new OrCondition(Class("caption-window ytp-caption-window-bottom"),
@@ -83,9 +85,35 @@ static class VisibleCaptions
 }
 public partial class Player
 {
+    // Chromium may stop updating the accessibility tree behind a rectangular
+    // opaque window. Keep a small real rounded boundary on our own HWND only.
+    [DllImport("gdi32")] static extern IntPtr CreateRoundRectRgn(int x,int y,int right,int bottom,int w,int h);
+    [DllImport("gdi32")] static extern bool DeleteObject(IntPtr obj);
+    [DllImport("user32")] static extern int SetWindowRgn(IntPtr hwnd,IntPtr region,bool redraw);
+    (int Width,int Height) appliedBoundary;
+    void CaptionBoundary()
+    {
+        if(!IsLoaded || WindowState==WindowState.Minimized)return;
+        bool active=BrowserMode && (p.BrowserAccess || p.BrowserBridge) && !ExplicitText;
+        if(!active && appliedBoundary==default)return;
+        var box=Native.Bounds(this);
+        var size=active?(box.Width,box.Height):default;
+        if(size==appliedBoundary || box.Width<10 || box.Height<10)return;
+        var region=active?CreateRoundRectRgn(0,0,box.Width+1,box.Height+1,6,6):IntPtr.Zero;
+        if(active && region==IntPtr.Zero)return;
+        var previous=appliedBoundary;
+        appliedBoundary=size;
+        if(SetWindowRgn(new WindowInteropHelper(this).Handle,region,true)==0)
+        {
+            appliedBoundary=previous;
+            if(active)DeleteObject(region);
+        }
+    }
     CancellationTokenSource observer;
     string observing;
-    double lastObservedAt, lastSample;
+    double lastObservedAt, lastSample, lastChange;
+    string expiredText;
+    double interruptedAt=-1;
     void StopObserved()
     {
         observer?.Cancel();observer=null;observing=null;
@@ -101,7 +129,7 @@ public partial class Player
         }
         string key=media.Source+"|"+track.Key;
         if(observing==key)return;
-        StopObserved();observing=key;
+        StopObserved();observing=key;expiredText=null;interruptedAt=-1;
         var title=LiveCaptionClock.CleanTitle(track.Title);
         var owner=observer=new CancellationTokenSource();
         BridgeStatus("Waiting for captions");
@@ -113,18 +141,31 @@ public partial class Player
                     double began=Now;
                     (string Text,string Status) sample;
                     try {sample=VisibleCaptions.Read(browser,title);}
-                    catch {sample=(null,"Browser source unavailable");}
+                    catch {sample=(null,"Caption access interrupted");}
                     if(owner.IsCancellationRequested)break;
                     await Dispatcher.InvokeAsync(()=>{
                         if(owner!=observer || !BrowserMode || !p.BrowserAccess || ExplicitText || fromPipe ||
                             key!=media.Source+"|"+track.Key)return;
                         if(Now-began>1.5){EndLive();BridgeStatus("Browser source unavailable");return;}
+                        if(sample.Status=="Caption access interrupted"){
+                            if(interruptedAt<0)interruptedAt=Now;
+                            if(Now-interruptedAt<.8)return;
+                        }else interruptedAt=-1;
                         BridgeStatus(sample.Status);
-                        if(sample.Text==null){EndLive();return;}
+                        if(sample.Text==null){EndLive();expiredText=null;return;}
                         double now=Now, at=Media.Clock(position,now-positionAt,media.Rate,media.Playing,media.Duration);
                         bool jump=at<lastObservedAt-.2 || at-lastObservedAt>(now-lastSample)*Math.Max(1,media.Rate)+.65;
                         lastObservedAt=at;lastSample=now;
-                        if(!jump && showingLive && previousText==sample.Text)return;
+                        if(jump || sample.Text!=expiredText)expiredText=null;
+                        if(expiredText!=null){BridgeStatus("Waiting for fresh captions");return;}
+                        if(!jump && showingLive && previousText==sample.Text){
+                            if(media.Playing && sample.Text.Length>0 && at-lastChange>15){
+                                expiredText=sample.Text;
+                                ShowLive("",at,at,"Waiting for fresh captions",false,true);
+                            }
+                            return;
+                        }
+                        lastChange=at;
                         jump|=!media.Playing;
                         ShowLive(sample.Text,at,at,sample.Status,false,jump);
                     });

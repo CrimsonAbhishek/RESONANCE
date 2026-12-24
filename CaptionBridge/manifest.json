@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "RESONANCE Caption Bridge",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "description": "Share the selected tab's currently showing video captions with your local RESONANCE player.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5tzIge4rFd+WRYrzI5AgzvibeEkB3szrpuLCWGFRJwaZ14F2hgr/eCzWvnGyl3HLWUyOkJ1nhEeHn7Mjz0QbzjMTL8jAW57dH1tIJhjZgzQpz0LHD2lefbwI5dcnMZyCvaZ5qDaXA3pTp8MGSQPd1Y6CUE5X7YiPC9uDNgZKbsaByEjPRx8rZCOwu4+MgllwYft+PALziMedOWXPwolfBLa6X9WLEpVE9nH+rsdDjF82GUKvkzo57Kkq9f2RqsmPA4jHmumr9ojFhp0sf6Ty8I4p1rb6PEvnbKfBNJI9ZSDNrG7HanDcKN6kIKyIXK1QA63q6tiCN92JKxTKXRK+MQIDAQAB",
   "permissions": ["activeTab", "scripting", "nativeMessaging"],

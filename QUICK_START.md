@@ -1,4 +1,4 @@
-# RESONANCE 0.13.1 · Quick start
+# RESONANCE 0.13.2 · Quick start
 
 **Brave YouTube** · Settings → Lyrics → Follow visible YouTube CC. Enable CC, keep the tab selected and press **3**. See [optional companion setup](CaptionBridge/README.md).
 
@@ -43,3 +43,4 @@ For local lyrics, put a UTF-8 .lrc alongside the audio with the same base filena
 **G** toggles player lighting. Desktop and ambient switches are separate. Audio analysis → Local playback defaults to RESONANCE only on Windows build 20348 or newer. If unavailable, manually select Windows mix to include other sounds. External sessions use the selected output mix. **A** enters ambient by default. Idle activation starts off. A key or deliberate pointer movement dismisses ambient. Use Windows lock for security.
 
 Use `--portable` to store data beside the executable. Keep UserData private. Back up older profiles first. Earlier releases should use separate profiles after migration.
+For YouTube, turn on Follow visible YouTube CC in Settings → Lyrics. Keep CC enabled in the selected Brave tab and leave Brave unminimized. Enable Show lyrics and captions in Ambient once if desired. Use 3 then F11 for fullscreen Lyrics or 4 for Ambient. The optional HTML5 extension is unnecessary for YouTube.

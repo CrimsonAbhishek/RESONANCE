@@ -1,3 +1,7 @@
+# 0.13.2
+
+Keep Brave unminimized and its video tab active, with only one matching window. Other opaque apps or a suspended tab can still interrupt accessible text. After 15 seconds of advancing playback with identical observed text, a long held caption can clear early. Desktop lighting has no wallpaper text surface. The optional companion supports showing HTML5 TextTracks only. YouTube custom CC uses Windows Accessibility, without transcript extraction.
+
 # CaptionSync 0.13.1
 
 Visible YouTube CC uses observed timing. Keep the matching watch tab selected and window unminimized. Behind-player operation worked in Brave. Ambiguous titles, layout changes or inaccessible captions may prevent matching. No OCR or background transcript retrieval. HTML5 companion requires exposed showing tracks and matching Windows metadata.

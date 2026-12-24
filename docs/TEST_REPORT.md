@@ -1,3 +1,11 @@
+# 0.13.2 · Persistent captions
+
+Windows production builds, isolated Brave YouTube CC. Under fullscreen coverage 0.13.1 sometimes stopped receiving changing accessibility text during playback. Other intervals continued. Rounded HWND boundary restored changing samples in a stalled session. This is evidence for an occlusion-related upstream stall, not proof of a specific Chromium internal mechanism.
+
+0.13.2 English auto-CC, same playing session, no reconnection. Matching distinct nonempty readings in Brave and WPF VerseView including first observation per interval: windowed 4, RESONANCE fullscreen 6, Ambient 7, windowed again 3. Fullscreen and Ambient covered the browser. Also observed Hindi Tu Hai Ki Nahi in fullscreen. Pause, forward/backward seek, play and CC off/on succeeded. Private comparison clip includes a changing baseline interval, not the intermittent freeze. Different language selections. No public media.
+
+43 headless checks including Spotify metadata and LRCLIB duplicate/rejection. No active Spotify session for live regression. Live LRCLIB fallback was verified previously on 0.13.1 only. Video switching involved separate test windows and a player restart, not a continuous same-tab test.
+
 # 0.13.1 · CaptionSync
 
 Production Windows tests with isolated Brave and portable profiles. Tu Hai Ki Nahi (61floBUAiTY) showed Hindi CC despite an unreliable unavailable button label. Observed mirroring in a regular tab and fullscreen, a gap and CC off. Ehsaas (C3njz8sf4aM) showed timed LRCLIB fallback with CC off. Exact audio alignment of fallback versions remains unverified.

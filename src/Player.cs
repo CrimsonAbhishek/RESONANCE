@@ -103,7 +103,7 @@ public partial class Player : Window
             if (!Inactive) poll.Start();
         };
         poll.Tick += async (_, _) => await Refresh();
-        SizeChanged += (_, _) => Layout();
+        SizeChanged += (_, _) => { CaptionBoundary(); Layout(); };
         DpiChanged += (_,_)=>Dispatcher.InvokeAsync(Layout);
         StateChanged += (_, _) => { if (IsLoaded) Sync(); };
         PreviewMouseMove += (_, e) =>

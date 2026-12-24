@@ -176,7 +176,7 @@ public partial class Player
                 Pick("Clock position", ["Centre", "Left", "Right"], p.ClockPosition, x => p.ClockPosition = x);
                 Range("Clock size", p.ClockSize, .55, 1.4, 1, x => p.ClockSize = x);
                 Flag("Ambient track details", p.ShowTrack, x => p.ShowTrack = x, true);
-                Flag("Ambient lyrics", p.AmbientLyrics, x => p.AmbientLyrics = x); break;
+                Flag("Ambient lyrics and captions", p.AmbientLyrics, x => p.AmbientLyrics = x); break;
             case "Artwork":
                 var compare = new Grid { Height=155,Margin=new(0,0,0,12) };
                 compare.ColumnDefinitions.Add(new());compare.ColumnDefinitions.Add(new());
@@ -224,6 +224,8 @@ public partial class Player
                 });
                 ActionRow(p.BrowserBridge?"Unregister Caption Bridge":"Set up HTML5 Caption Bridge",()=>EnableCompanion(!p.BrowserBridge));
                 if(p.BrowserBridge)Hint("Load the included CaptionBridge folder as an unpacked extension, then click its icon on a permitted video.");
+                if(p.BrowserAccess || p.BrowserBridge)
+                    Flag("Show lyrics and captions in Ambient",p.AmbientLyrics,x=>p.AmbientLyrics=x);
                 bridgeHint=Label(p.BrowserAccess||p.BrowserBridge?browserStatus:"Optional · Off",14);
                 bridgeHint.TextWrapping=TextWrapping.Wrap;page.Children.Add(bridgeHint);
                 ActionRow("Open Lyric Studio", OpenStudio);
@@ -331,7 +333,7 @@ public partial class Player
                 Flag("Reduced motion", p.Reduce, x => p.Reduce = x, !SystemParameters.ClientAreaAnimation);
                 Hint("M toggles motion in RESONANCE. Starts with your Windows preference. Turn off for animated lyrics, artwork motion and reactive lighting. This switch affects RESONANCE only.");
                 Hint("Space     Play or pause\n←  →        Previous or next\nE              Change layout\nF11          Full screen\n1 – 4         Presentation modes\nG              Player lighting\nL               Lyrics\n,                Preferences\nEsc           Leave full screen or settings"); break;
-            default: Hint("RESONANCE    /    0.13.1   ·   Polaris\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
+            default: Hint("RESONANCE    /    0.13.2   ·   Polaris\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
         }
     }
 }

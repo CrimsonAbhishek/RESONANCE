@@ -141,6 +141,7 @@ public partial class Player
     }
     void CheckBridge()
     {
+        CaptionBoundary();
         if(!BrowserMode || ExplicitText)
         {
             liveClock.Clear();BridgeStatus("Browser source unavailable");StopObserved();
