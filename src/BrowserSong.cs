@@ -20,6 +20,10 @@ static class BrowserSong
         if (t.LocalPath != null || !IsBrowser(source)) return t;
         string title = t.Title.Trim(), artist = Topic.Replace(t.Artist.Trim(), "").Trim();
         if (title.Length is 0 or > 260 || artist.Length > 160 || Speech.IsMatch(title)) return null;
+        // Label uploads often put the performer between "(Video)" and the first credit separator.
+        var credit=Regex.Match(title,@"^(.+?)\s+\((?:Official )?(?:Music )?Video\)\s+([^|]+?)\s*\|",Flags);
+        if(credit.Success && credit.Groups[2].Value.Trim().Length>0)
+            return t with {Title=credit.Groups[1].Value.Trim(),Artist=credit.Groups[2].Value.Trim(),Album="",Video=true};
         bool music = explicitLyrics || Topic.IsMatch(t.Artist) || Regex.IsMatch(source, @"(?i)youtube[ ._-]*music") ||
             Regex.IsMatch(title, @"(?i)\b(official (music |lyric )?(video|audio)|lyrics?|music video|visualizer|YouTube Music)\b") ||
             (!string.IsNullOrWhiteSpace(t.Album) && !t.Album.Contains("YouTube",StringComparison.OrdinalIgnoreCase));

@@ -53,6 +53,9 @@ public partial class Player
     void ResolveText(LookupResult r)
     {
         if(Inactive)return;
+        fallback=r;
+        if(showingLive && BrowserMode && !ExplicitText)return;
+        if(showingLive)EndLive();
         StopSpeech();
         if(p.TextMode==3 || (p.TextMode==0 && speechAllowed && Eligible &&
             (r.Lines.Length==0 || double.IsNaN(r.Lines[0].At)) && !r.Status.StartsWith("Searching")))

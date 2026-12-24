@@ -1,3 +1,7 @@
+# 0.13.1 · CaptionSync
+
+Opt-in visible YouTube CC, optional HTML5 native messaging, short live transitions and duplicate cue-sheet handling.
+
 # 0.13.0 · Universal Sync
 
 Browser-aware song matching, a shared timestamped caption timeline with local language tracks, and optional local-file transcription. Four presentation modes and existing lyric styles remain available.

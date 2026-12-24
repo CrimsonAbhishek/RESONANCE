@@ -1,4 +1,6 @@
-# RESONANCE 0.13.0 · Quick start
+# RESONANCE 0.13.1 · Quick start
+
+**Brave YouTube** · Settings → Lyrics → Follow visible YouTube CC. Enable CC, keep the tab selected and press **3**. See [optional companion setup](CaptionBridge/README.md).
 
 Extract the ZIP to a writable folder and launch RESONANCE.exe manually. Verify the checksum of this unsigned build against a trusted source. Keep Windows security protections enabled.
 

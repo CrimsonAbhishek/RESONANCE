@@ -1,3 +1,11 @@
+# 0.13.1 · CaptionSync
+
+Production Windows tests with isolated Brave and portable profiles. Tu Hai Ki Nahi (61floBUAiTY) showed Hindi CC despite an unreliable unavailable button label. Observed mirroring in a regular tab and fullscreen, a gap and CC off. Ehsaas (C3njz8sf4aM) showed timed LRCLIB fallback with CC off. Exact audio alignment of fallback versions remains unverified.
+
+English auto-generated speech CC and Hindi auto-translation rendered. Pause, forward and backward seeks, resume, video changes and minimizing were exercised. One English CC change to first visible response measured about 167 ms (two frames in sequential 12 fps window captures, approximate). Private silent recordings excluded. Spotify playback and title matched and paused position was restored.
+
+43 deterministic checks. Native messaging relay displayed controlled protocol input. Extension installation and end-to-end browser messaging, Chrome, Edge, inactive tabs and a confirmed captionless playing video remain unverified.
+
 # 0.13.0 · Universal Sync
 
 38 headless checks and 133 Windows regression PASS lines. Browser matching and edition checks use controlled metadata. The real Chrome media session test used a local HTML page playing original audio. No live YouTube, YouTube Music, Spotify network lookup or OAuth test. Spotify metadata regression, clock rates and reverse seeks were tested locally.

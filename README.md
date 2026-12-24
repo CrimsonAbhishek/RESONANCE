@@ -1,10 +1,12 @@
-# RESONANCE · Universal Sync 0.13.0
+# RESONANCE · CaptionSync 0.13.1
+
+**Brave YouTube** · Settings → Lyrics → Follow visible YouTube CC. Enable CC, keep the tab selected and press **3**. See [optional companion setup](CaptionBridge/README.md).
 
 **Music, made visible.** A free, open-source Windows music player. Play your files, discover eligible Audius recordings or follow Windows media sessions. The player combines Living Canvas, Lyric Theatre, Cinema and optional screen-edge lighting.
 
 [Published builds](https://github.com/CrimsonAbhishek/RESONANCE/releases/latest) · [Quick start](QUICK_START.md) · [Verification](docs/TEST_REPORT.md) · [Privacy](PRIVACY.md) · [Limitations](docs/KNOWN_LIMITATIONS.md)
 
-Universal Sync is a review candidate. Lyrics includes synchronized subtitles and optional local-file speech recognition. The published build may be older. Extract the Windows x64 ZIP to a new folder. Run RESONANCE.exe, then press **B** to browse. Double-click a song to play. External audio apps remain under your control. Press **2** for Cinema, **3** for lyrics, **4** for ambient and **F11** for fullscreen.
+CaptionSync is a review candidate. Lyrics includes synchronized subtitles and optional local-file speech recognition. The published build may be older. Extract the Windows x64 ZIP to a new folder. Run RESONANCE.exe, then press **B** to browse. Double-click a song to play. External audio apps remain under your control. Press **2** for Cinema, **3** for lyrics, **4** for ambient and **F11** for fullscreen.
 
 **New in 0.12.2** · Match the canvas to the album, inspect the crop before filling the screen and try Automatic Director. Lyric Studio can stamp private lyrics as you listen. Turn on **Monitor folders** in the library to follow your local collection.
 

@@ -1,3 +1,7 @@
+# CaptionSync 0.13.1
+
+Both browser options default off. Windows Accessibility matches browser windows by title and checks the YouTube watch URL locally. Only visible caption runs are mirrored. Optional extension shares selected media title, timing, language and current CC locally through a current-user native host and pipe. Registration changes per-user browser host keys. No caption archive, image capture or external caption upload. LRCLIB consent remains separate.
+
 # Universal Sync 0.13.0
 
 With automatic lyrics enabled, recognized browser music can send normalized artist, song, album and duration to LRCLIB. Explicit Lyrics mode relaxes the music signal requirement. Imported subtitles remain in the profile Captions directory, indexed by local path or metadata hash and duration. Delete that directory with the app closed to clear copies.

@@ -48,6 +48,7 @@ class VerseView : Grid
         stage.Children.Clear();
     }
 
+    public bool Live {get;set;}
     public void Reset(Verse[] lines)
     {
         Lines = lines ?? [];
@@ -145,6 +146,7 @@ class VerseView : Grid
         position = pos;
         if (current.Overflow) return;
         double duration = index > 0 ? current.Transition(Lines[index].At - Lines[index - 1].At) : 0;
+        if(Live)duration=Math.Min(duration,.16);
         double phase = duration > 0 ? Math.Clamp((pos - Lines[index].At) / duration, 0, 1) : 1;
         if (phase < 1)
         {

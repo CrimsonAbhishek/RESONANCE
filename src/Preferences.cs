@@ -27,7 +27,7 @@ class Preferences
     public static string Cache => Path.Combine(Root, "Lyrics");
     public int Schema = 11;
     public int TextMode;
-    public bool TranslateSpeech;
+    public bool TranslateSpeech, BrowserAccess, BrowserBridge;
     public string CaptionLanguage = "";
     public bool Centered, OnlineArtwork, ReduceFlash, ManualPalette, AmbientCanvas = true, ShowClock = true;
     public bool Library, MixAudio;

@@ -57,7 +57,7 @@ public partial class Player
             var button = Btn(name, name, () => Select(name), false); button.FontSize = 14; button.Height = 36; button.HorizontalContentAlignment = HorizontalAlignment.Left; button.Padding = new(16, 0, 6, 0); nav.Children.Add(button);
         }
         Select(section);
-        prefs.Closed += (_, _) => { prefs = null; preview = null; lyricPreview = null; canvasPreview = null; artStatus = null; cropPreview=null;artPreview = null; waitingArt = null; Apply(); Wake(); };
+        prefs.Closed += (_, _) => { prefs = null; bridgeHint=null; preview = null; lyricPreview = null; canvasPreview = null; artStatus = null; cropPreview=null;artPreview = null; waitingArt = null; Apply(); Wake(); };
         prefs.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && !(e.OriginalSource is ComboBox cb && cb.IsDropDownOpen)) prefs.Close(); };
         prefs.ShowDialog();
     }
@@ -97,7 +97,7 @@ public partial class Player
             c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) { set(c.SelectedIndex); Change(); } }; Add(label, c, () => set(def));
         }
         void Confirm(string prompt, Action run) { if (ConfirmWith(prefs, "Confirm change", prompt, "Continue")) run(); }
-        void Replace(Preferences value) { sound.Dispose(); value.Online = value.Online && p.Online; value.SavePermitted &= p.SavePermitted; value.OnlineArtwork &= p.OnlineArtwork; SwitchProvider(value.Library); p = value; Apply(); RenderSettings(); }
+        void Replace(Preferences value) { sound.Dispose(); value.BrowserAccess=p.BrowserAccess; value.BrowserBridge=p.BrowserBridge; value.Online = value.Online && p.Online; value.SavePermitted &= p.SavePermitted; value.OnlineArtwork &= p.OnlineArtwork; SwitchProvider(value.Library); p = value; Apply(); RenderSettings(); }
         void Swatch(string label, string value, string initial, Action<string> set)
         {
             var color = new Border { Background = Ink(value), Height = 22, Width = 22, CornerRadius = new(11), Margin = new(0, 0, 10, 0) };
@@ -216,6 +216,16 @@ public partial class Player
                 Hint("Press B to browse without switching. Playing a library track selects native playback. External mode controls Windows output volume."); break;
 
             case "Lyrics":
+                Sub("BROWSER CAPTIONS");
+                ActionRow(p.BrowserAccess?"Stop following YouTube CC":"Follow visible YouTube CC",()=>{
+                    if(!p.BrowserAccess && !ConfirmWith(prefs,"Follow visible captions?",
+                        "Read visible YouTube captions through Windows Accessibility in the matching Brave, Chrome or Edge window. Only enable for permitted videos. Text stays in memory on this PC. Disable here anytime.","Enable"))return;
+                    p.BrowserAccess=!p.BrowserAccess;Save();CheckBridge();RenderSettings();
+                });
+                ActionRow(p.BrowserBridge?"Unregister Caption Bridge":"Set up HTML5 Caption Bridge",()=>EnableCompanion(!p.BrowserBridge));
+                if(p.BrowserBridge)Hint("Load the included CaptionBridge folder as an unpacked extension, then click its icon on a permitted video.");
+                bridgeHint=Label(p.BrowserAccess||p.BrowserBridge?browserStatus:"Optional · Off",14);
+                bridgeHint.TextWrapping=TextWrapping.Wrap;page.Children.Add(bridgeHint);
                 ActionRow("Open Lyric Studio", OpenStudio);
                 ActionRow("Import lyrics or subtitles…", ImportLyrics);
                 var tracks = Captions.Find(track,media.Duration);
@@ -321,7 +331,7 @@ public partial class Player
                 Flag("Reduced motion", p.Reduce, x => p.Reduce = x, !SystemParameters.ClientAreaAnimation);
                 Hint("M toggles motion in RESONANCE. Starts with your Windows preference. Turn off for animated lyrics, artwork motion and reactive lighting. This switch affects RESONANCE only.");
                 Hint("Space     Play or pause\n←  →        Previous or next\nE              Change layout\nF11          Full screen\n1 – 4         Presentation modes\nG              Player lighting\nL               Lyrics\n,                Preferences\nEsc           Leave full screen or settings"); break;
-            default: Hint("RESONANCE    /    0.13.0   ·   Polaris\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
+            default: Hint("RESONANCE    /    0.13.1   ·   Polaris\nMusic, made visible.\n\nWindows x64  ·  MIT\nBuilt with .NET, WPF and NAudio.\nOptional lyrics via LRCLIB. Optional covers via MusicBrainz and Cover Art Archive.\n\nLocal first. No telemetry or startup service."); Sub("LOCAL DIAGNOSTICS"); Hint(Diagnostic.Report()); break;
         }
     }
 }

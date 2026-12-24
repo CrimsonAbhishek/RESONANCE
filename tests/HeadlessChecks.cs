@@ -75,6 +75,26 @@ public partial class Player
                 LrcLib.Canon(BrowserSong.VersionKey("Night (Remastered 2021)"))!="night","remaster normalization preserves version");
             Assert(Media.Clock(12,2,1.5,true,100)==15 && Media.Clock(12,2,1.5,false,100)==12 &&
                 Media.Clock(12,2,1,true,100)==14,"caption clock respects rate pause and resume");
+            var testedVideo=BrowserSong.Identify(new("Ehsaas (Video) Faheem Abdullah | Credits","Label","",null),"Brave");
+            Assert(testedVideo is {Title:"Ehsaas", Artist:"Faheem Abdullah", Video:true},"video artist before credits");
+            const string aliases="""[{"trackName":"Ehsaas","artistName":"Faheem Abdullah","albumName":"A","duration":271,"syncedLyrics":"[00:01]Test"},{"trackName":"Ehsaas","artistName":"Faheem Abdullah","albumName":"B","duration":271,"syncedLyrics":"[00:01]Test"}]""";
+            using var both=JsonDocument.Parse(aliases);
+            using var other=JsonDocument.Parse(aliases.Replace("B\",\"duration\":271,\"syncedLyrics\":\"[00:01]","B\",\"duration\":271,\"syncedLyrics\":\"[00:02]"));
+            Assert(LrcLib.Match(both.RootElement,testedVideo,270.181,false).Lines.Length==1 &&
+                LrcLib.Match(other.RootElement,testedVideo,270.181,false).Miss,"duplicate labels only with identical timing");
+            var cc=new LiveCaptionClock();
+            var packet=new BridgeFrame(Guid.NewGuid(),1,1,10000,"Ehsaas - YouTube",3,270,1.5,false,false,false,true,"hi",
+                [new("रात\nSky",2,4),new("रात\nSky",2,4),new("Moon",3,5)]);
+            Assert(cc.Accept(packet,0,10000) && cc.Matches(testedVideo,270) && !cc.Matches(video,270) &&
+                cc.Position(1)==4.5 && cc.TextAt(3)=="रात\nSky\nMoon" && cc.TextAt(4)=="Moon" &&
+                cc.TextAt(5)=="" && !cc.Fresh(3),"caption identity rate Unicode duplicates overlap gaps and timeout");
+            Assert(!cc.Accept(packet,1,10100) && !cc.Accept(packet with {Sequence=2,Session=Guid.NewGuid()},1,10100)
+                && !cc.Accept(packet with {Sequence=2},3,13000) && !(packet with {Enabled=false}).Valid(10000)
+                && !(packet with {Cues=[new("bad",5,6)]}).Valid(10000),"reject replay cross-session stale hidden and future cues");
+            Assert(cc.Accept(packet with {Sequence=2,Paused=true},1,10100) && cc.Position(2)==3 &&
+                cc.Accept(packet with {Sequence=3,Waiting=true},2,10200) && cc.Position(3)==3 &&
+                cc.Accept(packet with {Sequence=4,Generation=2,At=1,Seeking=true,Cues=[]},3,10300) &&
+                !cc.Accept(packet with {Sequence=5},4,10400),"pause buffer and backward seek reject obsolete generation");
             return 0;
         }catch(Exception ex){output.WriteLine("FAIL "+ex);return 1;}
     }

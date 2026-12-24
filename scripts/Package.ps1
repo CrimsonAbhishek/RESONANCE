@@ -13,7 +13,9 @@ Copy-Item docs/NAudio.txt,docs/CsWinRT.txt,docs/Desktop.txt,docs/Dotnet.txt,docs
 ((Get-Content README.md | Select-Object -First 9) -join [Environment]::NewLine).Replace('docs/TEST_REPORT.md','TEST_REPORT.md').Replace('docs/KNOWN_LIMITATIONS.md','KNOWN_LIMITATIONS.md') | Set-Content "$folder/README.md" -Encoding utf8
 $hash=(Get-FileHash "$folder/RESONANCE.exe").Hash
 "$hash  RESONANCE.exe" | Set-Content "$folder/SHA256SUMS.txt" -Encoding ascii
-if((Get-ChildItem $folder -Recurse -File).Count -ne 16){throw "Unexpected contents in release"}
+New-Item -ItemType Directory -Force "$folder/CaptionBridge" | Out-Null
+Copy-Item CaptionBridge/manifest.json,CaptionBridge/worker.js,CaptionBridge/observe.js,CaptionBridge/README.md -Destination "$folder/CaptionBridge"
+if((Get-ChildItem $folder -Recurse -File).Count -ne 20){throw "Unexpected contents in release"}
 Compress-Archive -Path $folder -DestinationPath $zip -Force -CompressionLevel Optimal
 "$((Get-FileHash $zip).Hash)  $(Split-Path $zip -Leaf)" | Set-Content "$zip.sha256" -Encoding ascii
 $fresh="artifacts/clean-$([Guid]::NewGuid())"

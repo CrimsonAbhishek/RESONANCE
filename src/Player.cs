@@ -66,6 +66,7 @@ public partial class Player : Window
 #if REVIEW
         if(args.Contains("--headless")){Environment.ExitCode=Headless();return;}
 #endif
+        if (CaptionPipe.Relay(args)) return;
         if (args.Contains("--portable")) Preferences.Root = Path.Combine(AppContext.BaseDirectory, "UserData");
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
 #if REVIEW
@@ -90,7 +91,7 @@ public partial class Player : Window
         Loaded += async (_, _) =>
         {
             if (Height > SystemParameters.WorkArea.Height) { Height = SystemParameters.WorkArea.Height; Top = SystemParameters.WorkArea.Top; }
-            Layout(); Schedule(true); MotionStatus();
+            StartBridge(); Layout(); Schedule(true); MotionStatus();
             SystemEvents.SessionSwitch += Session; SystemEvents.PowerModeChanged += Power;
 #if REVIEW
             if (Environment.GetEnvironmentVariable("RESONANCE_RUN") is not ("isolation" or "tour121" or "stream" or "native" or "endurance" or "performance"))
@@ -116,7 +117,7 @@ public partial class Player : Window
         PreviewKeyDown += Keys;
         Closing += (_, _) =>
         {
-            closing = true; StopSpeech(); setupCancel?.Cancel(); library.Close(); ++epoch; Schedule(false); poll.Stop(); media.Dispose(); StopArt();
+            closing = true; ResetBridge(); captionPipe?.Dispose(); captionPipe=null; StopSpeech(); setupCancel?.Cancel(); library.Close(); ++epoch; Schedule(false); poll.Stop(); media.Dispose(); StopArt();
             SystemEvents.SessionSwitch -= Session; SystemEvents.PowerModeChanged -= Power;
             discovery.Stop(); DropHalos(); sound.Dispose(); Save();
         };
@@ -158,7 +159,7 @@ public partial class Player : Window
         artist.Text = string.IsNullOrWhiteSpace(track?.Artist) ? track == null ? p.Library ? "Open Library to select a track" : "Start playback in a music app" : "Unknown artist" : track.Artist;
         album.Text = track?.Album ?? "";
         foreach (var t in new[] { title, artist, album }) t.ToolTip = t.Text;
-        if (changed) { StopSpeech(); discovery.Stop(); StopArt(); verses.Reset([]); result=null; }
+        if (changed) { ResetBridge(); StopSpeech(); discovery.Stop(); StopArt(); verses.Reset([]); result=null; }
         ++coverRequest;
         manual = null;
         pendingOverride = track != null && track.Stream == null && File.Exists(ImageFile(track));
@@ -169,6 +170,7 @@ public partial class Player : Window
     void Discover(bool force = false)
     {
         if (closing || locked || suspended) return;
+        CheckBridge();
         if (track?.Stream != null)
         {
             if (force || result?.Status != "Audius · lyrics unavailable") Receive(new([], "Audius · lyrics unavailable"));
@@ -190,10 +192,12 @@ public partial class Player : Window
         }
         result = r; verses.Reset(r.Lines);
         bool missing = r.Lines.Length == 0;
-        empty.Text = r.Status; ShowEl(empty, missing);
+        empty.Text = missing ? MissingText(r.Status) : r.Status; ShowEl(empty, missing && !showingLive);
         network.Content = p.Online ? "Try again" : "Enable online lyrics";
         ShowEl(network, p.TextMode < 2 && missing && Tagged && (!BrowserSong.IsBrowser(media.Source) || BrowserSong.Identify(track,media.Source,p.TextMode==1)!=null) && !r.Status.StartsWith("Searching"));
         credit.Text = missing ? "" : r.Lines[0].Caption ? r.Status : double.IsNaN(r.Lines[0].At) ? "Unsynced lyrics" : "Synced lyrics";
+        if(!missing && BrowserMode && r.Status.StartsWith("LRCLIB"))credit.Text="LRCLIB fallback";
+        if(showingLive){credit.Text=previousText==""?"Waiting for captions":fromPipe?"Browser CC":"CC · observed";ShowEl(network,false);}
         credit.ToolTip = r.Status;
         if (r.Status.Contains("check video offset")) Notice("Check video timing · adjust This track in Lyrics");
         if (!missing && Theatre && double.IsNaN(r.Lines[0].At))

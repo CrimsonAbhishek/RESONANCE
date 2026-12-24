@@ -140,6 +140,7 @@ public partial class Player
     void DropHalos() { foreach (var halo in halos) halo.Close(); halos.Clear(); screens = ""; }
     void Sync()
     {
+        if(Inactive)ResetBridge();
         if (closing) return;
         if (locked || suspended)
         {
@@ -257,7 +258,7 @@ public partial class Player
             var sec = (int)seek.Value;
             if (sec != elapsedSecond) { elapsedSecond = sec; elapsed.Text = TimeText(sec); }
         }
-        if (visible && Theatre) verses.Tick(pos + (offsetKey == null ? p.Offset : library.Data.Offsets.GetValueOrDefault(offsetKey, p.Offset)), p, accent);
+        if (visible && Theatre) verses.Tick(TextPosition(pos,now), p, accent);
         if (targetA != oldA || targetB != oldB || lastTint != p.Tint)
         {
             startHue = a; startShade = b; oldA = targetA; oldB = targetB; tintStart = now; lastTint = p.Tint; paletteMoving = true;

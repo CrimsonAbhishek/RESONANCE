@@ -80,6 +80,13 @@ sealed class LrcLib : ILyricProvider
         if (ranked.Length == 0) return Miss("No reliable match for this version");
         var best = ranked[0];
         if(best.score<80 && ranked.Length>1)return Miss("Ambiguous artist credits");
+        // Some video uploads have duplicate release labels for the exact same cue sheet.
+        // A conflicting timeline or an instrumental must still fail closed.
+        var synced=Field(best.x,"syncedLyrics");
+        if(track.Video && !string.IsNullOrWhiteSpace(synced) && ranked.All(v=>
+            Field(v.x,"syncedLyrics")==synced &&
+            !(v.x.TryGetProperty("instrumental",out var flag) && flag.ValueKind==JsonValueKind.True)))
+            ranked=[best];
         if (ranked.Skip(1).Any(v => Canon(Field(v.x, "albumName")) != Canon(Field(best.x, "albumName")) &&
                 (Canon(track.Album).Length == 0 || v.score == best.score) ||
                 v.score == best.score && (Field(v.x, "syncedLyrics") != Field(best.x, "syncedLyrics") ||

@@ -1,3 +1,7 @@
+# CaptionSync 0.13.1
+
+Visible YouTube CC uses observed timing. Keep the matching watch tab selected and window unminimized. Behind-player operation worked in Brave. Ambiguous titles, layout changes or inaccessible captions may prevent matching. No OCR or background transcript retrieval. HTML5 companion requires exposed showing tracks and matching Windows metadata.
+
 # Universal Sync 0.13.0
 
 - Windows exposes media metadata, not a stable YouTube video ID. Detection can miss songs, and videos with identical metadata and duration can share an import. Remaster and live labels are retained for version checks. Intro offsets require manual correction.
