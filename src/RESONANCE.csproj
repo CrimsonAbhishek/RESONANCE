@@ -6,17 +6,23 @@
 <RuntimeIdentifier>win-x64</RuntimeIdentifier><SelfContained>true</SelfContained>
 <PublishSingleFile>true</PublishSingleFile><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
 <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-<ApplicationIcon>Resonance.ico</ApplicationIcon><Version>0.11.1</Version>
+<ApplicationIcon>Resonance.ico</ApplicationIcon><Version>0.13.2</Version>
 </PropertyGroup>
 <ItemGroup><PackageReference Include="NAudio.Wasapi" Version="2.2.1"/></ItemGroup>
 <PropertyGroup><!-- WPF owns DPI awareness. WinForms is used only for Screen enumeration. --><NoWarn>$(NoWarn);WFO0003</NoWarn><ApplicationManifest>dpi.manifest</ApplicationManifest></PropertyGroup>
 <PropertyGroup Condition="'$(Review)'=='true'"><DefineConstants>$(DefineConstants);REVIEW</DefineConstants></PropertyGroup>
 <ItemGroup Condition="'$(Review)'=='true'"><Compile Include="../tests/Review.cs;../tests/TransportTour.cs;../tests/*Checks.cs"/></ItemGroup>
-<Import Project="../.tools/Provider.props" Condition="Exists('../.tools/Provider.props')" />
-<Import Project="../.tools/Artwork.props" Condition="Exists('../.tools/Artwork.props')" />
+<PropertyGroup>
+<LyricsClientContact>https://github.com/CrimsonAbhishek/RESONANCE</LyricsClientContact>
+<ArtworkClientContact>https://github.com/CrimsonAbhishek/RESONANCE</ArtworkClientContact>
+</PropertyGroup>
 <ItemGroup>
 <Resource Include="Perimeter.ps"/>
 <Resource Include="Canvas.ps"/>
+<Resource Include="Liquid.ps"/>
+<Resource Include="Atmosphere.ps"/>
+<Resource Include="Chromatic.ps"/>
+<Resource Include="Nocturne.ps"/>
 
 <AssemblyMetadata Include="ArtworkClientContact" Value="$(ArtworkClientContact)" />
 <AssemblyMetadata Include="LyricsClientContact" Value="$(LyricsClientContact)" />

@@ -8,7 +8,7 @@
  <Style TargetType="TextBox">
  <Setter Property="Foreground" Value="#F5F3EF"/><Setter Property="CaretBrush" Value="#F7CC90"/><Setter Property="SelectionBrush" Value="#995F4A"/>
  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
- <Border x:Name="field" Background="#222328" CornerRadius="9" BorderThickness="1" BorderBrush="#414147" Padding="{TemplateBinding Padding}">
+ <Border x:Name="field" Background="#222328" CornerRadius="9" BorderThickness="1" BorderBrush="#414147">
  <ScrollViewer x:Name="PART_ContentHost"/></Border>
  <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="field" Property="BorderBrush" Value="#D5BA9D"/></Trigger></ControlTemplate.Triggers>
  </ControlTemplate></Setter.Value></Setter>

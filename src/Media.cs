@@ -12,6 +12,13 @@ record Track(string Title, string Artist, string Album, BitmapSource Art)
 {
     // A repeated track can restart the presentation while retaining its imported lyrics.
     public long Revision { get; init; }
+    public bool Video { get; init; }
+    public int Tempo { get; init; }
+    public Listing Stream { get; init; }
+    public string LocalPath { get; init; }
+    public bool HasTags { get; init; } = true;
+    public string Origin { get; init; }
+    public string EmbeddedLyrics { get; init; }
     public string Key => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
         Encoding.UTF8.GetBytes(Title + "\0" + Artist + "\0" + Album)));
 }
@@ -187,7 +194,7 @@ sealed class Media : IDisposable
         long version = Interlocked.Read(ref watch.Version);
         bool changed = version != readVersion;
         var incoming = Track;
-        if (changed || Environment.TickCount64 - lastCheck > 15000 || lastArt != null && decoded != DecodeSize)
+        if (changed || Track == null || Environment.TickCount64 - lastCheck > (string.IsNullOrWhiteSpace(Track.Artist) || string.IsNullOrWhiteSpace(Track.Title) || string.IsNullOrWhiteSpace(Track.Album) ? 3000 : 15000) || lastArt != null && decoded != DecodeSize)
         {
             var info = await source.TryGetMediaPropertiesAsync().AsTask(token).WaitAsync(token);
             token.ThrowIfCancellationRequested();
@@ -202,7 +209,7 @@ sealed class Media : IDisposable
                 return;
             }
             if (!manager.GetSessions().Any(s => s.Equals(source))) { Detach(); return; }
-            incoming = new Track(Clean(info.Title), Clean(info.Artist), Clean(info.AlbumTitle), artwork);
+            incoming = new Track(Clean(info.Title), Clean(string.IsNullOrWhiteSpace(info.Artist) ? info.AlbumArtist : info.Artist), Clean(info.AlbumTitle), artwork);
             lastCheck = Environment.TickCount64;
         }
 
@@ -215,6 +222,8 @@ sealed class Media : IDisposable
         var rate = playback.PlaybackRate is > 0 and <= 8 ? playback.PlaybackRate.Value : 1;
         double start = time.StartTime.TotalSeconds;
         double end = time.EndTime.TotalSeconds;
+        if (end <= start && time.MaxSeekTime.TotalSeconds > start && time.MaxSeekTime.TotalSeconds - start <= 3600)
+            end = time.MaxSeekTime.TotalSeconds;
         double raw = time.Position.TotalSeconds;
         bool different = Track == null || !ReferenceEquals(incoming, Track) && incoming.Key != Track.Key;
         bool restarted = changed && !different && raw - start < 1.5 && Position > 2 &&
@@ -274,6 +283,7 @@ sealed class Media : IDisposable
             var allowed = state.Controls;
             if (allowed == null) return "This player exposes no playback controls.";
             bool pause = state.PlaybackStatus == State.Playing;
+            if ((action == "play" && pause) || (action == "pause" && state.PlaybackStatus == State.Paused)) return "";
             if (action == "seek")
             {
                 if (!double.IsFinite(value) || Duration <= 0 || !allowed.IsPlaybackPositionEnabled)
@@ -288,9 +298,11 @@ sealed class Media : IDisposable
                 "prev" when allowed.IsPreviousEnabled => session.TrySkipPreviousAsync(),
                 "next" when allowed.IsNextEnabled => session.TrySkipNextAsync(),
                 "seek" => session.TryChangePlaybackPositionAsync(TimeSpan.FromSeconds(value + start).Ticks),
-                "play" when pause && allowed.IsPauseEnabled => session.TryPauseAsync(),
-                "play" when !pause && allowed.IsPlayEnabled => session.TryPlayAsync(),
-                "play" when allowed.IsPlayPauseToggleEnabled => session.TryTogglePlayPauseAsync(),
+                "pause" when allowed.IsPauseEnabled => session.TryPauseAsync(),
+                "play" when allowed.IsPlayEnabled => session.TryPlayAsync(),
+                "toggle" when pause && allowed.IsPauseEnabled => session.TryPauseAsync(),
+                "toggle" when !pause && allowed.IsPlayEnabled => session.TryPlayAsync(),
+                "toggle" when allowed.IsPlayPauseToggleEnabled => session.TryTogglePlayPauseAsync(),
                 _ => null
             };
             if (operation == null) return "This action is unavailable in the selected player.";
@@ -321,6 +333,8 @@ sealed class Media : IDisposable
         return image;
     }
 
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BitmapSource, System.Drawing.Size[]> imageSizes = new();
+    internal static System.Drawing.Size SourceSize(BitmapSource image) => imageSizes.TryGetValue(image,out var size)?size[0]:new(image.PixelWidth,image.PixelHeight);
     internal static BitmapSource DecodeImage(byte[] bytes, int maxSide)
     {
         if (bytes is not { Length: >= 12 and <= 12582912 } || maxSide < 1) return null;
@@ -343,7 +357,7 @@ sealed class Media : IDisposable
             {
                 if (w >= h) b.DecodePixelWidth = size; else b.DecodePixelHeight = size;
             }
-            b.EndInit(); b.Freeze(); return b;
+            b.EndInit(); b.Freeze(); imageSizes.Add(b,[new(w,h)]);return b;
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or
             NotSupportedException or FormatException or ArgumentException or COMException)

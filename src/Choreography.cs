@@ -12,12 +12,13 @@ internal static class Choreography
 {
     static readonly HashSet<string> WeakEnd = new(StringComparer.OrdinalIgnoreCase)
     {
-        "a","an","the","to","in","into","on","of","for","with","my","your","our","his","her","their",
+        "a","an","the","to","in","into","on","of","for","with","my","your","our","his","her","their","के","का","की","ਵਿੱਚ","ਦਾ","ਦੀ","کے","کا","کی","في","من",
         "and","or","but","as","that","this","at","from","by","without","if","when","before","while"
     };
     static readonly HashSet<string> StartPhrase = new(StringComparer.OrdinalIgnoreCase)
     {
-        "and","or","but","because","though","when","where","while","before","after","under","until","with","in","at","without","yet"
+        "and","or","but","because","और","लेकिन","जब","फिर","ਤੇ","ਪਰ","ਜਦੋਂ","اور","لیکن","جب","لكن","عندما",
+        "though","when","where","while","before","after","under","until","with","in","at","without","yet"
     };
     const string Stops = ".!?,;:\n\r…—–，。、：！？；।॥،؟؛";
     const string Closing = "”’\"'»）】」』)]}";

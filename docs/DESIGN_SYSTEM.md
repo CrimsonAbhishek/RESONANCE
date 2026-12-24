@@ -1,4 +1,4 @@
-# Symphony · Visual and motion system
+# Polaris · Visual and motion system
 
 The sharp sleeve, title and transport form a single reading path. Keep the background moving slowly enough for the type to remain the strongest stationary element. Editorial uses a shift from heavy sans to book italic. Dimensional uses an advancing foreground with translucent echoes. Minimal Cinema gives one line the full frame.
 
@@ -14,6 +14,10 @@ The sharp sleeve, title and transport form a single reading path. Keep the backg
 | Depth | Cover shadow radius 34 DIP and 13 DIP offset. Local gradient contrast near the top and foot. No bitmap stretching. A concentric vinyl mark signals absent artwork. |
 
 ## Living Canvas
+
+Direction is independent of the selected backdrop. Classic retains the diagonal field. Liquid uses a soft curved transition between pigments. Atmosphere adds light through a sloping haze. Chromatic brings two high-chroma folds together. Nocturne lowers the luminance around a thin horizon. All five use the source palette and the same slow clock. A local scrim protects the clock against bright artwork. The album composition uses a darker gradient near the reading column.
+
+Automatic Director repeats the first composition for recurring phrases. Short or spacious passages favour a lighter setting. Internal breaks can become a connected sequence, emphatic punctuation an editorial cut and close cues a kinetic sequence. Existing per-language shaping, masks, timing and reduced-motion settings apply. Studio keeps the source text and live preview side by side.
 
 Sample authentic artwork into perceptual Oklab clusters, selecting a strong pigment, secondary contrast, shadows, highlights and luminance. Use the palette to colour warped folds across a moving field. Static fine grain helps break banding. The shot remains neutral for monochrome albums unless an accent or custom palette is chosen. A 630 ms cover fade overlaps a 940 ms smooth palette change. Base fluid motion continues quietly on pause. Independently smoothed bass affects warp, midrange affects shape and position, treble adds a small lift, and onsets feed bloom. Reduce flashes attenuates reactive accents. Reduced motion holds the field and disables moving light, parallax, sweeping text and drifting clock.
 
@@ -38,3 +42,13 @@ The planner considers punctuation, measured widths, supplied cue runs and phrase
 | Dimensional | Two perspective planes, skew, shadow and low-opacity trailing impressions. Decorative copies stay out of the reading order. |
 
 Headings and role names remain quiet in preference pages. Use the living preview for colour and flow, original non-song text for animation tests and a monitor diagram for display selection. The seven studio looks affect multiple creative controls without changing privacy or accessibility decisions.
+
+## Library
+
+The workspace uses the same Segoe family and dark controls as the player. A 202 DIP rail contracts to 184 on narrow windows. The main grid uses two to seven columns, 68 DIP track rows, warm gold selection and a 96 DIP deck. Artwork stays aspect-correct. Missing covers use type or a music glyph. Keyboard Enter plays a selected row. The dark search field retains a visible focus outline. The window opens independently from the active playback source. Artist tiles crop a local cover into a circle. Album tiles retain the full rectangle. On navigation a 180 ms opacity change settles the list. Reduced motion skips that transition.
+
+## Cinema and live motion
+
+Automatic framing compares source and physical viewport dimensions. It accepts up to 6% source shortfall along either axis and must retain at least 76% of the cropped axis. Explicit Fill relaxes the crop rule. The source-size and provenance gates still apply. Gallery uses a static album wash, while Living Cinema places the sleeve over the evolving colour field with a 1.08× display-pixel enlargement ceiling. Keep the foreground image out of diffusion passes.
+
+The field combines displaced samples with a diagonal shoulder of light and a softer secondary colour region. Reduced flash removes onset accents and scales the other envelopes. Editorial introduces the second phrase from the opposite direction, keeps context dimmer and allows a longer handoff after punctuation when timing permits.

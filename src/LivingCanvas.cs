@@ -1,3 +1,4 @@
+using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Media3D;
 using System.Threading;
@@ -70,7 +71,7 @@ record AlbumTones(Pigment Dominant, Pigment Counter, Pigment Shade, Pigment Glea
     public void Ramp(int[] target, Preferences p, bool monochrome)
     {
         var (x, y) = Hues(p, monochrome);
-        double s = monochrome || Mono && !p.MonoAccent && !p.ManualPalette ? 0 : p.Colour;
+        double s = monochrome || Mono && !p.MonoAccent && !p.ManualPalette ? 0 : p.Colour * (p.Direction switch { 2 => .90, 3 => 1.28, 4 => .82, _ => 1 });
         for (int row = 0; row < 2; row++)
         {
             var h = row == 0 ? x : y; var o = row == 0 ? y : x;
@@ -129,7 +130,8 @@ static class VectorField
 
 sealed class CanvasEffect : ShaderEffect
 {
-    static readonly PixelShader program = new() { UriSource = new Uri("pack://application:,,,/Canvas.ps") };
+    static readonly PixelShader[] programs = new[]{"Canvas","Liquid","Atmosphere","Chromatic","Nocturne"}
+        .Select(name => new PixelShader { UriSource = new Uri($"pack://application:,,,/{name}.ps") }).ToArray();
     static DependencyProperty Value(string name, int index) => DependencyProperty.Register(name, typeof(Point4D), typeof(CanvasEffect), new UIPropertyMetadata(new Point4D(), PixelShaderConstantCallback(index)));
     static readonly DependencyProperty terrain = RegisterPixelShaderSamplerProperty("Field", typeof(CanvasEffect), 0, SamplingMode.Bilinear);
     static readonly DependencyProperty colors = RegisterPixelShaderSamplerProperty("Pigments", typeof(CanvasEffect), 1, SamplingMode.Bilinear);
@@ -137,16 +139,23 @@ sealed class CanvasEffect : ShaderEffect
     public CanvasEffect() { }
     public CanvasEffect(BitmapSource atlas, BitmapSource ramp)
     {
-        PixelShader = program; SetValue(terrain, new ImageBrush(atlas)); SetValue(colors, new ImageBrush(ramp));
+        PixelShader = programs[0]; SetValue(terrain, new ImageBrush(atlas)); SetValue(colors, new ImageBrush(ramp));
         foreach (var dp in new[] { terrain, colors, wave, flow, light, detail }) UpdateShaderValue(dp);
+    }
+    public void SelectDirection(int index)
+    {
+        if (PixelShader != programs[index]) PixelShader = programs[index];
     }
     Point4D lastDetail;
     public void Move(double time, double aspect, double scale, double depth, double diffusion, double brightness, double low, double mid, double high, double energy, double onset)
     {
-        double phi = time * .20;
-        SetValue(wave, new Point4D(.135 * Math.Sin(phi), .135 * Math.Cos(phi * .72), .15 * Math.Cos(phi * .56), .128 * Math.Sin(phi * .85)));
+        // Independent slow currents keep the field moving even with a silent meter.
+        double phi = time * .52;
+        depth *= 1 + .095 * Math.Sin(time*.217);
+        diffusion *= 1 + .13 * Math.Sin(time*.169 + 1.4);
+        SetValue(wave, new Point4D(.135 * Math.Sin(phi) + .031 * Math.Sin(phi * 1.87), .135 * Math.Cos(phi * .72) + .018 * Math.Cos(phi * 1.33), .15 * Math.Cos(phi * .56), .128 * Math.Sin(phi * .85)));
         SetValue(flow, new Point4D(.153 * Math.Sin(phi * .63 + 2), .114 * Math.Cos(phi * .89 + .5), (.12 + .21 * depth + .037 * low) * (1 - .43 * diffusion), .17 + .24 * depth + .042 * mid));
-        SetValue(light, new Point4D(brightness * (.96 + .055 * energy + .04 * low), .13 * depth + .038 * onset, .004 * high, .12 * Math.Sin(phi * .92) + .033 * mid));
+        SetValue(light, new Point4D(brightness * (.96 + .055 * energy + .04 * low), .11 * depth + .028 * onset + .025 * mid, .002 * high, .12 * Math.Sin(phi * .92) + .033 * mid));
         var dimensions = new Point4D(Math.Clamp(Math.Sqrt(aspect) * .79, .47, 1.03), Math.Clamp(.77 / Math.Sqrt(aspect), .39, 1.10), 5.8 - 3.4 * diffusion, scale);
         if (dimensions != lastDetail) { lastDetail = dimensions; SetValue(detail, dimensions); }
     }
@@ -158,11 +167,34 @@ sealed class LivingCanvas : Border
     readonly int[] start = new int[512], target = new int[512], current = new int[512];
     CanvasEffect fx;
     double previous = -1, elapsed = 1, phase = 3, step = 1, low, mid, high, volume, beat;
-    (AlbumTones, bool, bool, bool, string, string, double) last;
+    (AlbumTones, bool, bool, bool, string, string, double, int) last;
+    // Move only the shader surface. The clipped parent keeps artwork and text stationary.
+    readonly TranslateTransform currentDrift = new();
+    readonly ScaleTransform overscan = new();
+    (double width,double height,double speed) drift;
+    void Drift(double speed)
+    {
+        var key=(ActualWidth,ActualHeight,speed);
+        if(drift==key)return;
+        drift=key;
+        overscan.ScaleX=overscan.ScaleY=speed>0?1.12:1;
+        void Axis(DependencyProperty property,double distance,double seconds)
+        {
+            currentDrift.BeginAnimation(property,speed<=0?null:new DoubleAnimation(-distance,distance,TimeSpan.FromSeconds(seconds/speed)){
+                EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut},
+                AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever
+            });
+        }
+        Axis(TranslateTransform.XProperty,.052*ActualWidth,6.7);
+        Axis(TranslateTransform.YProperty,.048*ActualHeight,9.3);
+    }
     public LivingCanvas()
     {
         IsHitTestVisible = false;
         Background = Brushes.Black;
+        RenderTransformOrigin=new(.5,.5);
+        RenderTransform=new TransformGroup{Children={overscan,currentDrift}};
+        IsVisibleChanged+=(_,_)=>{if(!IsVisible)Drift(0);};
         Loaded += async (_, _) =>
         {
             if (fx != null) return;
@@ -173,7 +205,8 @@ sealed class LivingCanvas : Border
     public void Paint(AlbumTones tones, Preferences p, bool mono, double now, Analyzer sound, bool settled)
     {
         if (!IsVisible || ActualWidth < 1 || ActualHeight < 1 || tones == null) return;
-        var id = (tones, mono, p.ManualPalette, p.MonoAccent, p.First, p.Second, p.Colour);
+        Drift(p.Reduce || settled || p.Flow<.001 ? 0 : p.Flow);
+        var id = (tones, mono, p.ManualPalette, p.MonoAccent, p.First, p.Second, p.Colour, p.Direction);
         double dt = previous < 0 ? 0 : Math.Clamp(now - previous, 0, .11); previous = now;
         bool change = id != last;
         if (change)
@@ -195,14 +228,15 @@ sealed class LivingCanvas : Border
         }
         if (fx == null) return;
         var m = sound.Snapshot;
-        double strength = p.Reduce ? 0 : p.CanvasAudio * m.Live * (p.ReduceFlash ? .23 : 1);
+        double strength = p.Reduce ? 0 : p.CanvasAudio * m.Live * (p.ReduceFlash ? .14 : 1);
         double Smooth(double old, double val, double rise) => p.Reduce ? 0 : old + (val * strength - old) * (1 - Math.Exp(-dt / (val * strength > old ? rise : .82)));
         low = Smooth(low, m.Bass, .13); mid = Smooth(mid, m.Mid, .22); high = Smooth(high, m.High, .28);
-        volume = Smooth(volume, m.Energy, .18); beat = Smooth(beat, m.Pulse, .13);
+        volume = Smooth(volume, m.Energy, .18); beat = Smooth(beat, p.ReduceFlash ? 0 : m.Pulse, .17);
         step += ((settled ? .38 : 1) - step) * (1 - Math.Exp(-dt / .55));
-        if (!p.Reduce) phase += dt * p.Flow * (step + .09 * volume);
+        if (!p.Reduce) phase += dt * p.Flow * (step * (1.03 + .24 * mid) + .17 * volume + .10 * low);
         if (p.Reduce && !change && previous > 0 && dt > 0 && stopped && ActualWidth == oldWidth && ActualHeight == oldHeight && lastSettings == (p.Brightness, p.Depth, p.Diffusion)) return;
         stopped = p.Reduce; oldWidth = ActualWidth; oldHeight = ActualHeight; lastSettings = (p.Brightness, p.Depth, p.Diffusion);
+        fx.SelectDirection(p.Direction);
         fx.Move(phase, ActualWidth / ActualHeight, Math.Max(1, ActualWidth / 380), p.Depth, p.Diffusion, p.Brightness, low, mid, high, volume, beat);
     }
     bool stopped;

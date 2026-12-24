@@ -54,8 +54,8 @@ internal sealed partial class LyricScene
         quiet = reduceFlash;
         accent = tint;
         string Read(int i) => i >= 0 && i < lyrics.Length ? lyrics[i].Text : "";
-        previous = Read(index - 1);
-        next = Read(index + 1);
+        previous = lyrics.Length > 0 && lyrics[0].Caption ? "" : Read(index - 1);
+        next = lyrics.Length > 0 && lyrics[0].Caption ? "" : Read(index + 1);
         line = index >= 0 ? lyrics[index] : new(0, "", []);
         Span = index >= 0 && index + 1 < lyrics.Length ? Math.Max(.001, lyrics[index + 1].At - line.At) : 5;
         rtl = Choreography.RightToLeft(line.Text);

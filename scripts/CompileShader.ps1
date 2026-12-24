@@ -17,8 +17,10 @@ public class NativeShader {
  }
 }
 "@
-foreach($name in "Perimeter","Canvas"){
-$bytes=[NativeShader]::Compile([IO.File]::ReadAllBytes("$PWD\src\$name.hlsl"))
+foreach($name in "Perimeter","Canvas","Liquid","Atmosphere","Chromatic","Nocturne"){
+$base=if($name -eq 'Perimeter'){'Perimeter'}else{'Canvas'}
+$source=[IO.File]::ReadAllText("$PWD\src\$base.hlsl")
+$bytes=[NativeShader]::Compile([Text.Encoding]::UTF8.GetBytes("#define STYLE_$name 1`n$source"))
 [IO.File]::WriteAllBytes("$PWD\src\$name.ps",$bytes)
 "$name compiled $($bytes.Length) bytes"
 }

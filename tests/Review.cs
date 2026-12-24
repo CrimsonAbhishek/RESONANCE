@@ -28,11 +28,91 @@ public partial class Player {
  File.WriteAllText("report.txt","");poll.Stop();p=new(){Reduce=false,Quality=1};Apply();
  var mode=Environment.GetEnvironmentVariable("RESONANCE_RUN")??"visual";
  Log($"WPF tier {RenderCapability.Tier>>16}, monitors {Screen.AllScreens.Length}");
+ if(mode=="motion"){
+ LyricMotionChecks();
+ var cover=Tags.Read(Path.GetFullPath("../native/1.mp3"),default).Image;
+ media.Track=new Track("Motion study","Studio","",cover);media.Duration=120;media.Playing=true;
+ p.Light=false;p.CanvasAudio=0;p.Motion=false;p.AmbientCanvas=true;p.AmbientLyrics=true;
+ UpdateTrack();Present(2);ToggleFull();
+ byte[] Grab(FrameworkElement element){
+ var bmp=new RenderTargetBitmap(480,270,96*480/element.ActualWidth,96*270/element.ActualHeight,PixelFormats.Pbgra32);
+ bmp.Render(element);var bytes=new byte[480*270*4];bmp.CopyPixels(bytes,1920,0);return bytes;
+ }
+ foreach(bool clockMode in new[]{false,true}){
+ p.Style=clockMode?2:0;
+ if(clockMode)Ambient(true);
+ SetLyrics(Lyrics.Parse("[00:00]Along the silver coastline\n[00:16]A quiet wave"));
+ position=0;positionAt=Now;Layout();Sync();await Task.Delay(4700);
+ var view=Grab(root);var type=Grab(verses);await Task.Delay(450);
+ var nextView=Grab(root);var nextType=Grab(verses);
+ int changes=0;
+ for(int j=0;j<270;j++)for(int i=0;i<26;i++){
+ int k=(j*480+i)*4;
+ if(Math.Abs(view[k+1]-nextView[k+1])>2)changes++;
+ }
+ Log($"ambient={ambient}, hidden={hidden}, moved background pixels={changes}");
+ Check("fullscreen field after idle",hidden&&ambient==clockMode&&changes>100);
+ Check("active phrase still moving",!type.SequenceEqual(nextType));
+ media.Playing=false;position=5.25;await Task.Delay(200);
+ var paused=Grab(verses);await Task.Delay(260);
+ Check("paused phrase holds",paused.SequenceEqual(Grab(verses)));
+ media.Playing=true;positionAt=Now;
+ }
+ SetLyrics([]);await Task.Delay(600);
+ var silent=Grab(living);await Task.Delay(450);
+ Check("field moves without lyrics",!silent.SequenceEqual(Grab(living)));
+ p.Reduce=true;await Task.Delay(500);
+ var still=Grab(living);await Task.Delay(350);
+ Check("reduced motion holds field",still.SequenceEqual(Grab(living)));
+
+ Log("PASS motion");return;}
+ if(mode=="hotfix"){
+ await media.Poll("Spotify.exe");
+ var spot=media.Source.Contains("Spotify",StringComparison.OrdinalIgnoreCase);
+ Log($"Spotify={spot} playing={media.Playing} seconds={media.Duration}");
+ if(spot&&media.Track is Track song){
+ p.Source=media.Source;p.Online=true;p.CanvasAudio=0;p.Light=false;
+ UpdateTrack();Present(2);Sync();
+ for(int i=0;i<80&&verses.Lines.Length==0;i++){await Task.Delay(240);await Refresh();}
+ Log($"lookup {result?.Status}, lines {verses.Lines.Length}, timed {verses.Lines.Count(x=>double.IsFinite(x.At))}");
+ await Task.Delay(600);
+ Log($"lyric index {verses.Current?.Index}, position {media.Position}");
+ byte[] Pixels(){
+ var img=new RenderTargetBitmap(160,200,96*160/living.ActualWidth,96*200/living.ActualHeight,PixelFormats.Pbgra32);
+ img.Render(living);byte[] buf=new byte[160*200*4];img.CopyPixels(buf,640,0);return buf;
+ }
+ var u=updates;var start=Pixels();var prevFrame=start;
+ int moving=0;
+ for(int i=0;i<12;i++){
+ await Task.Delay(90);var currentFrame=Pixels();
+ if(!currentFrame.SequenceEqual(prevFrame))moving++;
+ prevFrame=currentFrame;
+ }
+ Log($"updates={updates-u} reduce={p.Reduce} flow={p.Flow} visible={living.IsVisible} shader={living.Effect!=null} playing={media.Playing} range={prevFrame.Min()}..{prevFrame.Max()}");
+ Log($"changed samples {moving}/12, changed bytes {start.Zip(prevFrame).Count(pair=>pair.First!=pair.Second)}");
+ Check("external background evolves without audio analysis",moving>=10);
+ for(int direction=0;direction<=4;direction++){
+ p.Direction=direction;await Task.Delay(1150);
+ var a=Pixels();await Task.Delay(160);var b=Pixels();
+ Check("direction "+direction+" moves",!a.SequenceEqual(b));
+ }
+ p.Online=false;discovery.Clear();
+ }
+ Log("PASS hotfix");return;}
+ if(mode=="probe"){await Library.Probe(Check);Log("PASS probe");return;}
+ if(mode=="performance"){
+ var art=Tags.Read(Path.GetFullPath("../native/1.mp3"),default).Image;
+ media.Track=new Track("Tidal Study","Meridian Lab","Low Water",art);media.Duration=180;UpdateTrack();await Task.Delay(700);await Profile();return;
+ }
+ if(mode=="tour122"){await Tour122();return;}
+ if(mode=="isolation"){await Isolation();return;}
+ if(mode=="endurance"){await Endurance();return;}
+ if(mode=="stream"){await StreamCheck();return;}
  if(mode=="native"){await NativeCheck();return;}
  await media.Poll("Spotify.exe");Log($"Windows sessions {media.Sources.Length}, Spotify={media.Source.Contains("Spotify")}, native decode={media.Track?.Art?.PixelWidth}x{media.Track?.Art?.PixelHeight}");
  if(mode=="publisher"){await PublishStudy();return;}
  if(mode=="transport"){await DemoTransport();return;}
- if(mode=="tests"){await Regression();await SymphonyChecks();Log("PASS tests complete");return;}
+ if(mode=="tests"){await Regression();await SymphonyChecks();await PolarisChecks();Log("PASS tests complete");return;}
  if(mode=="visual"&&media.Source.Contains("Spotify")&&media.Track?.Art!=null&&(media.Track.Artist=="Tame Impala"||media.Track.Title=="Notion")){
  p.Source=media.Source;await Refresh();await Task.Delay(850);Shot(root,"Session");p.Online=true;Discover(true);for(int i=0;i<150&&result.Status.StartsWith("Searching");i++)await Task.Delay(120);Log($"Spotify active · {result.Status} · lines={result.Lines.Length} · timed={result.Lines.Count(x=>!double.IsNaN(x.At))}");p.Online=false;discovery.Clear();
  }
@@ -51,7 +131,7 @@ public partial class Player {
  Set(slow,432.56,86);await Task.Delay(1320);
  if(mode=="gallery"){await Gallery(slow,loser);return;}
  if(mode=="soak"){await Soak(slow,loser);return;}
- if(mode=="performance"){await Profile();return;}
+
  if(mode=="record"){await Videos(slow,loser);return;}
  Shot(root,"01-Compact");Switch();await Task.Delay(720);Shot(root,"02-Floating");await Task.Delay(380);Shot(root,"02-Flow");
  Present(1);await Task.Delay(810);Shot(root,"03-Cinema");
@@ -112,7 +192,7 @@ public partial class Player {
  }
  p.Mode=0;p.Light=false;Sync();Ambient(true);await Task.Delay(670);Shot(root,"14-Ambient");p.AmbientLyrics=true;Layout();SetLyrics(v);position=3;await Task.Delay(350);Shot(root,"15-Ambient-lyrics");
  Ambient(false);Log("PASS visual complete");
- }catch(Exception e){Log(e.ToString());}
+ }catch(Exception e){Log("FAIL "+e.ToString());Environment.ExitCode=1;}
  finally{Close();}
  }
  static Verse[] Study()=>Lyrics.Parse("[00:00]The last train disappears\n[00:01]Shadows turn to gold\n[00:02]<00:02>A <00:02.4>quiet <00:03>kind <00:03.3>of <00:03.6>light\n[00:04]Morning at the waterline\n[00:06]Before the city wakes");
@@ -282,7 +362,7 @@ public partial class Player {
  Log($"{name} {ActualWidth:F0}x{ActualHeight:F0} {spans.Count} callbacks p50={spans[spans.Count/2]:F2} p95={spans[(int)(spans.Count*.95)]:F2} p99={spans[(int)(spans.Count*.99)]:F2}ms CPU={(process.TotalProcessorTime-cpu).TotalSeconds/interval*100/Environment.ProcessorCount:F2}% working={process.WorkingSet64/1048576}MiB dispatcher-alloc={(GC.GetAllocatedBytesForCurrentThread()-memory)/1024/interval:F0}KiB/s");
  Log($"  render inputs={inputs-input}, accepted={updates-applied}, gen0={GC.CollectionCount(0)-gc}, desktop DWM frames={end.frame-timing.frame}, refreshes={end.refresh-timing.refresh}, late={end.late-timing.late}, rate={end.rate}/{end.denominator}");
  }
- Topmost=true;Activate();await SampleFrames("Compact paused",3200);
+ Topmost=true;Activate();await SampleFrames("Compact paused",3200);media.Playing=true;positionAt=Now;await SampleFrames("Compact active",3400);
  media.Playing=true;positionAt=Now;
  Switch();Sync();if(Environment.GetEnvironmentVariable("RESONANCE_COMPARE_CLOCKS")=="1"){Atmosphere(false);compareRate=true;try{await CompareClocks(SampleFrames);}finally{compareRate=false;Sync();}}
  await SampleFrames("Signature balanced",4800);p.Quality=2;Sync();await SampleFrames("Signature quality",3500);p.Quality=1;Sync();p.Desktop=true;p.Mode=0;p.Suppress=false;Sync();Log($"Overlay count {halos.Count}");await SampleFrames("Desktop overlay",5200);
@@ -327,14 +407,14 @@ public partial class Player {
  var test=new Media();await test.Poll("");
  foreach(var id in test.Sources){
  await test.Poll(id);if(test.Track?.Title!=key)continue;
- foreach(var cmd in new[]{"play","play","next","prev","seek"}){
+ foreach(var cmd in new[]{"play","play","pause","pause","toggle","toggle","next","prev","seek"}){
  await test.Poll(id);if(test.Track?.Title!=key)break;
- await test.Send(cmd,12);await Task.Delay(270);
+ var reason=await test.Send(cmd,12);if(reason!="")Log(cmd+" "+reason);await Task.Delay(360);
  }
  break;
  }
  ctl.IsEnabled=false;
- Check("private transport",string.Join(",",events)=="Play,Pause,Next,Previous,seek12");
- File.AppendAllText("report.txt","private SMTC callbacks "+string.Join(",",events)+"\n");
+ Log("private SMTC callbacks "+string.Join(",",events));test.Dispose();
+ Check("private transport",string.Join(",",events)=="Play,Pause,Play,Pause,Next,Previous,seek12");
  }
 }

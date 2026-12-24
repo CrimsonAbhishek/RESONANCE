@@ -63,11 +63,15 @@ public partial class Player : Window
     [STAThread]
     static void Main(string[] args)
     {
+#if REVIEW
+        if(args.Contains("--headless")){Environment.ExitCode=Headless();return;}
+#endif
+        if (CaptionPipe.Relay(args)) return;
         if (args.Contains("--portable")) Preferences.Root = Path.Combine(AppContext.BaseDirectory, "UserData");
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
 #if REVIEW
  reviewing=true;
- Preferences.Root=Path.Combine(Environment.CurrentDirectory,"fixture");
+ Preferences.Root=Path.Combine(Environment.CurrentDirectory,"fixture-"+Guid.NewGuid());
 #endif
         var window = new Player();
         app.Run(window);
@@ -87,10 +91,10 @@ public partial class Player : Window
         Loaded += async (_, _) =>
         {
             if (Height > SystemParameters.WorkArea.Height) { Height = SystemParameters.WorkArea.Height; Top = SystemParameters.WorkArea.Top; }
-            Layout(); Schedule(true);
+            StartBridge(); Layout(); Schedule(true); MotionStatus();
             SystemEvents.SessionSwitch += Session; SystemEvents.PowerModeChanged += Power;
-            #if REVIEW
-            if (Environment.GetEnvironmentVariable("RESONANCE_RUN") != "native")
+#if REVIEW
+            if (Environment.GetEnvironmentVariable("RESONANCE_RUN") is not ("isolation" or "tour121" or "stream" or "native" or "endurance" or "performance"))
 #endif
             await Refresh();
 #if REVIEW
@@ -99,7 +103,8 @@ public partial class Player : Window
             if (!Inactive) poll.Start();
         };
         poll.Tick += async (_, _) => await Refresh();
-        SizeChanged += (_, _) => Layout();
+        SizeChanged += (_, _) => { CaptionBoundary(); Layout(); };
+        DpiChanged += (_,_)=>Dispatcher.InvokeAsync(Layout);
         StateChanged += (_, _) => { if (IsLoaded) Sync(); };
         PreviewMouseMove += (_, e) =>
         {
@@ -112,7 +117,7 @@ public partial class Player : Window
         PreviewKeyDown += Keys;
         Closing += (_, _) =>
         {
-            closing = true; library.Stop(); ++epoch; Schedule(false); poll.Stop(); media.Dispose(); StopArt();
+            closing = true; ResetBridge(); captionPipe?.Dispose(); captionPipe=null; StopSpeech(); setupCancel?.Cancel(); library.Close(); ++epoch; Schedule(false); poll.Stop(); media.Dispose(); StopArt();
             SystemEvents.SessionSwitch -= Session; SystemEvents.PowerModeChanged -= Power;
             discovery.Stop(); DropHalos(); sound.Dispose(); Save();
         };
@@ -131,7 +136,10 @@ public partial class Player : Window
         credit.Foreground = Muted; credit.Margin = new(6, 0, 8, 0);
         keep = TextButton("Keep offline", KeepCopy);
         styleButton = TextButton("Style", () => { section = "Lyrics"; OpenSettings(); });
-        foreach (var item in new UIElement[] { credit, styleButton, TextButton("Import", ImportLyrics), keep }) lyricButtons.Children.Add(item);
+        foreach (var item in new UIElement[] { credit, styleButton, TextButton("Studio", OpenStudio), keep }) lyricButtons.Children.Add(item);
+        textMode = TextButton(TextModes[p.TextMode], () => Menu(textMode, TextModes, p.TextMode, ChooseText));
+        textMode.ToolTip = "Text source · Automatic, Lyrics, Captions or Live AI";
+        lyricButtons.Children.Insert(1,textMode);
         lyricButtons.HorizontalAlignment = HorizontalAlignment.Center; lyricButtons.VerticalAlignment = VerticalAlignment.Bottom;
         lyricPane.Children.Add(lyricButtons); verses.Margin = new(0, 0, 0, 46);
         message.TextWrapping = TextWrapping.Wrap; message.Background = Panel; message.Padding = new(14, 9, 14, 9);
@@ -141,23 +149,38 @@ public partial class Player : Window
     }
     void Notice(string s) { message.Text = s; message.Visibility = Visibility.Visible; noticeEnd = Now + 3.5; }
     static void ShowEl(UIElement e, bool on) => e.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+    string offsetKey;
     void UpdateTrack()
     {
         var changed = track?.Key != media.Track?.Key || track?.Revision != media.Track?.Revision;
-        track = media.Track;
+        track = media.Track; offsetKey = track?.Key;
+        verses.SetTempo(track?.Tempo??0);
         title.Text = string.IsNullOrWhiteSpace(track?.Title) ? track == null ? "Ready to listen" : "Untitled" : track.Title;
         artist.Text = string.IsNullOrWhiteSpace(track?.Artist) ? track == null ? p.Library ? "Open Library to select a track" : "Start playback in a music app" : "Unknown artist" : track.Artist;
         album.Text = track?.Album ?? "";
         foreach (var t in new[] { title, artist, album }) t.ToolTip = t.Text;
-        if (changed) { discovery.Stop(); StopArt(); }
-        manual = LoadOverride(track);
-        provenance = manual != null ? "Album override" : p.Library ? "Embedded" : "Windows session"; fromNetwork = false; SetArt(manual ?? track?.Art); Layout(); Discover();
+        if (changed) { ResetBridge(); StopSpeech(); discovery.Stop(); StopArt(); verses.Reset([]); result=null; }
+        ++coverRequest;
+        manual = null;
+        pendingOverride = track != null && track.Stream == null && File.Exists(ImageFile(track));
+        if (pendingOverride) _ = ReadOverride(track, coverRequest);
+        provenance = manual != null ? "Album override" : p.Library ? track?.Origin ?? "Local" : "Windows session"; fromNetwork = track?.Stream != null; SetArt(manual ?? track?.Art); Layout(); Discover();
     }
+    bool Tagged => track != null && track.Stream == null && track.HasTags && !string.IsNullOrWhiteSpace(track.Artist) && !string.IsNullOrWhiteSpace(track.Title);
     void Discover(bool force = false)
     {
         if (closing || locked || suspended) return;
-        _ = discovery.Request(track, media.Duration, p.Online, Receive, force, media.Source);
-        if (manual == null) _ = artwork.Request(track, media.Duration, media.DecodeSize, p.OnlineArtwork, ArtResult, false, media.Source);
+        CheckBridge();
+        if (track?.Stream != null)
+        {
+            if (force || result?.Status != "Audius · lyrics unavailable") Receive(new([], "Audius · lyrics unavailable"));
+            return;
+        }
+        if (!Equals(textMode.Content,TextModes[p.TextMode])) textMode.Content=TextModes[p.TextMode];
+        var browser = !p.Library && BrowserSong.IsBrowser(media.Source);
+        var canLookup = Tagged || browser && track != null && !string.IsNullOrWhiteSpace(track.Title);
+        _ = discovery.Request(track, media.Duration, p.Online && canLookup, ResolveText, force, media.Source, p.TextMode,p.CaptionLanguage);
+        if (!pendingOverride && manual == null) _ = artwork.Request(track, media.Duration, media.DecodeSize, p.OnlineArtwork && Tagged && (!browser || BrowserSong.Identify(track,media.Source)!=null), ArtResult, false, media.Source);
     }
     void Receive(LookupResult r)
     {
@@ -169,10 +192,16 @@ public partial class Player : Window
         }
         result = r; verses.Reset(r.Lines);
         bool missing = r.Lines.Length == 0;
-        empty.Text = r.Status; ShowEl(empty, missing);
+        empty.Text = missing ? MissingText(r.Status) : r.Status; ShowEl(empty, missing && !showingLive);
         network.Content = p.Online ? "Try again" : "Enable online lyrics";
-        ShowEl(network, missing && track != null && !r.Status.StartsWith("Searching"));
-        credit.Text = missing ? "" : r.Status;
+        ShowEl(network, p.TextMode < 2 && missing && Tagged && (!BrowserSong.IsBrowser(media.Source) || BrowserSong.Identify(track,media.Source,p.TextMode==1)!=null) && !r.Status.StartsWith("Searching"));
+        credit.Text = missing ? "" : r.Lines[0].Caption ? r.Status : double.IsNaN(r.Lines[0].At) ? "Unsynced lyrics" : "Synced lyrics";
+        if(!missing && BrowserMode && r.Status.StartsWith("LRCLIB"))credit.Text="LRCLIB fallback";
+        if(showingLive){credit.Text=previousText==""?"Waiting for captions":fromPipe?"Browser CC":"CC · observed";ShowEl(network,false);}
+        credit.ToolTip = r.Status;
+        if (r.Status.Contains("check video offset")) Notice("Check video timing · adjust This track in Lyrics");
+        if (!missing && Theatre && double.IsNaN(r.Lines[0].At))
+            Notice("No lyric timestamps available  ·  Scroll to read");
         ShowEl(keep, r.Storable && r.Raw != null);
         Layout();
     }
@@ -192,25 +221,44 @@ public partial class Player : Window
     void ImportLyrics()
     {
         if (track == null) { Notice("Select a music source first"); return; }
-        var dlg = new OpenFileDialog { Filter = "Lyrics|*.lrc;*.txt" }; var t = track; var length = media.Duration;
+        var dlg = new OpenFileDialog { Filter = "Lyrics and captions|*.lrc;*.txt;*.srt;*.vtt;*.webvtt;*.sbv" }; var t = track; var length = media.Duration;
         if (dlg.ShowDialog(this) != true) return;
         try
         {
-            if (new FileInfo(dlg.FileName).Length > 262144) throw new FormatException();
-            Lyrics.StoreImport(t, File.ReadAllText(dlg.FileName, new System.Text.UTF8Encoding(false, true)), length);
-            if (track?.Key == t.Key) Discover(true);
+            var ext=Path.GetExtension(dlg.FileName).ToLowerInvariant();
+            if (ext == ".txt" && new FileInfo(dlg.FileName).Length<=1048576)
+            {
+                try { Captions.Read(dlg.FileName); ext=".vtt"; } catch (FormatException) { }
+            }
+            if (ext is ".lrc" or ".txt")
+            {
+                if (new FileInfo(dlg.FileName).Length > 262144) throw new FormatException();
+                Lyrics.StoreImport(t, File.ReadAllText(dlg.FileName, new System.Text.UTF8Encoding(false, true)), length);
+                if(track?.Key == t.Key) p.TextMode=0;
+            }
+            else
+            {
+                string label=Captions.Import(t,length,dlg.FileName);
+                if(track?.Key == t.Key){p.CaptionLanguage=label; p.TextMode=Lyrics.LoadImport(t,length).Length>0?2:0;}
+            }
+            if (track?.Key == t.Key) { Save(); Discover(true); if(prefs!=null)RenderSettings(); }
         }
-        catch { Notice("Choose a UTF-8 lyric file under 256 KB"); }
+        catch { Notice("Check timestamps and encoding · lyrics 256 KB, subtitles 1 MB"); }
     }
     async void Command(string action, double value = 0)
     {
         if (!(action switch { "prev" => prev, "next" => next, "seek" => (Control)seek, _ => play }).IsEnabled) return;
         if (Inactive) return; int captured = epoch; var sourceId = p.Source;
-        if (p.Library) { library.Command(action,value); await Refresh(); return; }
+        if (p.Library) { library.Command(action, value); await Refresh(); return; }
         var error = await media.Send(action, value);
         if (!CanFinish(captured) || p.Source != sourceId) return;
         if (!string.IsNullOrEmpty(error)) Notice(error);
         await Refresh();
+    }
+    void MotionStatus()
+    {
+        if (Reduce) Notice("Reduced motion on  ·  Press M to animate in RESONANCE");
+        else if (p.Flow == 0) Notice("Canvas speed is zero  ·  Settings → Living Canvas");
     }
     void Save() { try { p.Save(Preferences.FileName); } catch { Notice("Settings could not be saved"); } }
     void ToggleLight() { p.Light = !p.Light; Apply(); if (p.Light && Reduce) Notice("Static light · Reduced motion is on in Accessibility"); }

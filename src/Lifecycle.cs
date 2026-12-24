@@ -52,11 +52,17 @@ public partial class Player
         if (e.IsRepeat) return;
         switch (e.Key)
         {
+            case Key.M:
+                p.Reduce = !p.Reduce;
+                Apply();
+                Notice(Reduce ? "Reduced motion on  ·  M to animate" : "Motion enabled in RESONANCE");
+                break;
+            case Key.B: OpenLibrary(); break;
             case Key.D1: Present(0); break;
             case Key.D2: Present(1); break;
             case Key.D3: Present(2); break;
             case Key.D4: Present(3); break;
-            case Key.Space: Command("play"); break;
+            case Key.Space: Command("toggle"); break;
             case Key.Left: Command("prev"); break;
             case Key.Right: Command("next"); break;
             case Key.F11: ToggleFull(); break;
@@ -71,7 +77,7 @@ public partial class Player
     void Wake()
     {
         lastInput = Now;
-        if (hidden) { hidden = false; Fade(fit, 1, 150); fit.IsHitTestVisible = true; Fade(lyricButtons, 1, 160); lyricButtons.IsHitTestVisible = true; Fade(header, 1, 160); Fade(controls, 1, 160); controls.IsHitTestVisible = header.IsHitTestVisible = true; }
+        if (hidden) { hidden = false; Fade(lyricButtons, 1, 160); lyricButtons.IsHitTestVisible = true; Fade(header, 1, 160); Fade(controls, 1, 160); controls.IsHitTestVisible = header.IsHitTestVisible = true; }
     }
     void Switch()
     {
@@ -134,10 +140,11 @@ public partial class Player
     void DropHalos() { foreach (var halo in halos) halo.Close(); halos.Clear(); screens = ""; }
     void Sync()
     {
+        if(Inactive)ResetBridge();
         if (closing) return;
         if (locked || suspended)
         {
-            ++epoch; Schedule(false); poll.Stop(); media.Invalidate(); discovery.Stop(); StopArt(); DropHalos(); sound.Dispose();
+            ++epoch; StopSpeech(); Schedule(false); poll.Stop(); media.Invalidate(); discovery.Stop(); StopArt(); DropHalos(); sound.Dispose();
             if (ambient) Ambient(false);
             return;
         }
@@ -165,9 +172,9 @@ public partial class Player
         bool reactive(int mode) => mode is 3 or 4 or 8;
         bool player = ambient ? p.AmbientLight : p.Light;
         bool visible = WindowState != WindowState.Minimized;
-        Atmosphere(visible && !Reduce && p.Quality > 0 && ((living.IsVisible && p.Flow > 0) || Theatre && media.Playing || player || cinema.IsVisible && p.Motion && (media.Playing || ambient)));
+        Atmosphere(visible && !Reduce && ((living.IsVisible && p.Flow > 0 && (media.Playing || ambient || Now - lastInput < 5)) || Theatre && media.Playing || player || cinema.IsVisible && p.Motion && (media.Playing || ambient)));
         bool analyzeCanvas = (living.IsVisible && visible && p.CanvasAudio > 0 && (ambient || media.Playing));
-        sound.Sync(p, !Reduce && (analyzeCanvas || ((player && visible || preview != null) && reactive(p.Mode)) || halos.Any(h => { int m = p.For(h.Key).Mode; return reactive(m < 0 ? p.Mode : m); })));
+        sound.Sync(p, track?.Stream == null && (!p.Library || library.CurrentSong?.Remote == null) && !Reduce && (analyzeCanvas || ((player && visible || preview != null) && reactive(p.Mode)) || halos.Any(h => { int m = p.For(h.Key).Mode; return reactive(m < 0 ? p.Mode : m); })));
         ShowEl(edges, player);
     }
     internal static bool CanIdle(int minutes, uint ms, bool busy) => minutes > 0 && !busy && ms >= minutes * 60000;
@@ -180,17 +187,23 @@ public partial class Player
         try
         {
             Sync();
-            if (CanIdle(p.Idle, Native.Idle(), ambient || prefs != null || Native.Full())) Ambient(true);
+            if (CanIdle(p.Idle, Native.Idle(), ambient || prefs != null || studio!=null || Native.Full())) Ambient(true);
             if (p.Library) library.Snapshot(media); else await media.Poll(source);
             if (!CanFinish(request) || source != p.Source) return;
             if (track != media.Track) UpdateTrack(); else Discover();
+            // Re-arm composition after an external session resumes without a frame.
+            if(media.Playing && track?.Stream==null && living.IsVisible && !Reduce && p.Flow>0 &&
+                WindowState!=WindowState.Minimized && Now-lastScene>.35){
+                nextScene=0;
+                living.InvalidateVisual();
+            }
             var c = media.Controls;
             prev.IsEnabled = c?.IsPreviousEnabled == true; next.IsEnabled = c?.IsNextEnabled == true;
             play.IsEnabled = c?.IsPlayPauseToggleEnabled == true || (media.Playing ? c?.IsPauseEnabled == true : c?.IsPlayEnabled == true);
-            if (p.Library) prev.IsEnabled = next.IsEnabled = play.IsEnabled = library.Items.Count > 0;
-            PlaybackIcon(media.Playing, iconScale > 0 ? iconScale : 23);
+            if (p.Library) prev.IsEnabled = next.IsEnabled = play.IsEnabled = library.Items.Count > 0 || library.Queue.Count > 0;
+            PlaybackIcon(p.Library ? library.Requested : media.Playing, iconScale > 0 ? iconScale : 23);
             seek.IsEnabled = (p.Library ? library.CanSeek : c?.IsPlaybackPositionEnabled == true) && media.Duration > 0;
-            positionAt = Now; position = media.Position; seek.Maximum = Math.Max(1, media.Duration); seek.Opacity = media.Duration > 0 ? 1 : .35; total.Text = TimeText(media.Duration);
+            SpeechClock(); positionAt = Now; position = media.Position; seek.Maximum = Math.Max(1, media.Duration); seek.Opacity = media.Duration > 0 ? 1 : .35; total.Text = TimeText(media.Duration);
             SetSource();
             changing = true; var v = p.Library ? library.Volume : sound.Volume; volume.IsEnabled = v >= 0; if (!volume.IsMouseCaptureWithin) volume.Value = Math.Max(0, v); changing = false;
             if (ambient) { clock.Text = DateTime.Now.ToString("HH:mm"); date.Text = DateTime.Now.ToString("dddd, d MMMM"); }
@@ -199,7 +212,11 @@ public partial class Player
         finally { refreshing = false; }
     }
     readonly Display local = new() { Brightness = 1 };
-    double nextScene, nextEdge, nextSeek, nextClock, nextDesktop;
+    double nextScene, lastScene, recoverUntil, nextSeek, nextClock;
+    // At 96 Hz a late callback can arrive just before the deadline. Rejecting
+    // it can cost another refresh and exceed the 60 Hz presentation budget.
+    internal static bool SceneDue(double now,double last,double deadline,double period) =>
+        now>=deadline-.001 || (period==1d/96 && now-last>=1d/120);
     Color startHue, startShade, oldA, oldB;
     double tintStart, lastTint = -1;
     bool paletteMoving;
@@ -208,21 +225,28 @@ public partial class Player
         if (locked || suspended || closing) return;
         inputs++;
         double now = Now;
-        if (now < nextScene - .001) return;
-        double period = p.Quality switch { 0 => 1d / 30, 1 => 1d / 72, _ => 1d / 240 };
+        double period = p.Quality switch { 0 => 1d / 30, 1 => 1d / ((!media.Playing && !ambient && !p.Light && halos.Count == 0 && now - lastInput > 5) ? 30 : 96), _ => 1d / 240 };
 #if REVIEW
         if(compareRate)period=1d/60;
 #endif
+        if(!SceneDue(now,lastScene,nextScene,period))return;
+        if(period==1d/96){
+            // Recover for one second after a missed budget. No second timer,
+            // busy loop, resolution change or work while idle.
+            if(lastScene>0 && now-lastScene>1d/60 && now-lastScene<.1)recoverUntil=now+1;
+            if(now<recoverUntil)period=1d/120;
+        }
+        lastScene=now;
         updates++;
 #if REVIEW
         frameObserved?.Invoke();
 #endif
-        nextScene = now - nextScene > period ? now + period : nextScene + period;
+        nextScene = now - nextScene > period ? now + period : Math.Min(nextScene + period,now + period + .001);
         if (now > noticeEnd && message.Visibility == Visibility.Visible) message.Visibility = Visibility.Collapsed;
         if (!hidden && !(keyboardNavigation && IsKeyboardFocusWithin && !ambient) && (fullscreen || ActualWidth >= 770) && now - lastInput > 3.6 && !dragging && prefs == null && popup?.IsOpen != true && !controls.IsMouseCaptureWithin && !(Keyboard.FocusedElement is Slider))
         {
             hidden = true;
-            foreach (var chrome in new UIElement[] { fit, controls, header, lyricButtons }) { bool dim = signature && chrome == controls; Fade(chrome, dim ? .64 : 0, Reduce ? 0 : 380); chrome.IsHitTestVisible = dim; }
+            foreach (var chrome in new UIElement[] { controls, header, lyricButtons }) { bool dim = signature && chrome == controls; Fade(chrome, dim ? .64 : 0, Reduce ? 0 : 380); chrome.IsHitTestVisible = dim; }
         }
         if (ambient && now > nextClock) { clock.Text = DateTime.Now.ToString("HH:mm"); date.Text = DateTime.Now.ToString("dddd, d MMMM"); nextClock = now + 1; }
         bool visible = WindowState != WindowState.Minimized;
@@ -234,7 +258,7 @@ public partial class Player
             var sec = (int)seek.Value;
             if (sec != elapsedSecond) { elapsedSecond = sec; elapsed.Text = TimeText(sec); }
         }
-        if (visible && Theatre) verses.Tick(pos + p.Offset, p, accent);
+        if (visible && Theatre) verses.Tick(TextPosition(pos,now), p, accent);
         if (targetA != oldA || targetB != oldB || lastTint != p.Tint)
         {
             startHue = a; startShade = b; oldA = targetA; oldB = targetB; tintStart = now; lastTint = p.Tint; paletteMoving = true;
@@ -260,23 +284,16 @@ public partial class Player
             }
             double dx = !Reduce && p.Parallax ? (mouse.X / ActualWidth - .5) * 8 : 0;
             double dy = !Reduce && p.Parallax ? (mouse.Y / ActualHeight - .5) * 8 : 0;
-            bool motion = !Reduce && p.Motion && (media.Playing || ambient);
+            bool motion = track?.Stream == null && !Reduce && p.Motion && (media.Playing || ambient);
             drift.X = dx; drift.Y = dy + (motion ? 2.6 * Math.Sin(now * .53) : 0);
             zoom.ScaleX = zoom.ScaleY = 1;
         }
-        if (now >= nextEdge - .001)
-        {
-            nextEdge = now - nextEdge > period ? now + period : nextEdge + period;
-            if (visible && edges.Visibility == Visibility.Visible) edges.Paint(p, local, a, b, sound.Meter, now);
-            preview?.Paint(p, local, a, b, sound.Meter, now);
-            if (lyricPreview != null) lyricPreview.Tick(Reduce ? 3.3 : now % 6, p, accent);
-            if (halos.Count != 0 && now >= nextDesktop - .001)
-            {
-                const double interval = 1d / 60;
-                nextDesktop = now - nextDesktop > interval ? now + interval : nextDesktop + interval;
-                foreach (var h in halos) h.Edges.Paint(p, p.For(h.Key), a, b, sound.Meter, now);
-            }
-        }
+        // Desktop and player share the accepted scene clock. A second 60 Hz
+        // threshold after the balanced clock used to skip perfectly good samples.
+        if (visible && edges.Visibility == Visibility.Visible) edges.Paint(p, local, a, b, sound.Meter, now);
+        preview?.Paint(p, local, a, b, sound.Meter, now);
+        if (lyricPreview != null) lyricPreview.Tick(Reduce ? 3.3 : now % 6, p, accent);
+        foreach (var h in halos) h.Edges.Paint(p, p.For(h.Key), a, b, sound.Meter, now);
     }
     int elapsedSecond = -1;
 }

@@ -1,7 +1,7 @@
 # Security reporting
 
-This is an unsigned, local Windows release candidate. Confirm the distribution channel and compare SHA-256 with a trusted copy before launching. Do not lower Windows security settings. A checksum alone does not authenticate the publisher.
+Use [GitHub private vulnerability reporting](https://github.com/CrimsonAbhishek/RESONANCE/security/advisories/new) if available. Otherwise request a private contact in a GitHub issue without sharing vulnerability details. Include the affected revision, Windows build, impact and a minimal synthetic reproduction privately. Never submit personal files, private media, profiles, tokens or sensitive screenshots.
 
-Report vulnerabilities privately to the project owner via the channel used to receive the build. There is no public reporting endpoint yet. Include build version, Windows build, impact and the smallest safe reproduction with synthetic metadata. Omit personal profiles, screenshots of unrelated windows, credentials, downloaded media and private contacts. Do not publish exploitable details before coordination.
+RESONANCE runs with normal user permissions. Treat imported audio, tags, playlists, presets and network metadata as untrusted. Apply Windows and runtime security updates. Use a fresh writable directory for portable profiles. Verify checksums through a trusted channel. Do not disable Windows protections. Release maintainers should inspect package locks, transitive advisories and the runtime before distribution.
 
-The product uses normal user permissions, bounded input, TLS, restricted archive redirects, fixed provider hosts, locked packages and local settings validation. Third-party media, lyric files and presets should be treated as untrusted content. Report parsing or decoding failures even if the app recovers. Diagnostic summaries are available in About. Release maintainers should audit transitive components and update the self-contained runtime when fixes become available.
+The app does not require GitHub credentials. Please report any unexpected network activity, unexpected file writes or provider opt-in failures privately.

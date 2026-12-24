@@ -2,7 +2,10 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-record Verse(double At, string Text, (double At, string Text)[] Words);
+record Verse(double At, string Text, (double At, string Text)[] Words)
+{
+    public bool Caption { get; init; }
+}
 
 static class Lyrics
 {
@@ -166,11 +169,38 @@ static class Lyrics
         try
         {
             File.WriteAllText(tmp, raw, Utf8);
-            File.Move(tmp, path, true);
+            if(folder==Imports&&File.Exists(path)) File.Replace(tmp,path,path+".bak");
+            else File.Move(tmp, path, true);
         }
         finally { if (File.Exists(tmp)) File.Delete(tmp); }
     }
 
+    public static string StudioDraft(Track t,double seconds)
+    {
+        try{
+            string file=Path.Combine(Imports,Name(t,seconds));
+            if(File.Exists(file)&&new FileInfo(file).Length<=MaxBytes)return File.ReadAllText(file,Utf8);
+        }catch(IOException){}catch(UnauthorizedAccessException){}catch(DecoderFallbackException){}
+        return null;
+    }
+    static string Tag(double at)
+    {
+        int ms=(int)Math.Clamp(Math.Round(1000*at),0,59999999);
+        return FormattableString.Invariant($"{ms/60000:00}:{ms/1000%60:00}.{ms%1000:000}");
+    }
+    public static string Shift(string raw,double delta)
+    {
+        string lines=Stamps.Replace(raw,m=>"["+Tag(Time(m)+delta)+"]");
+        return WordTags.Replace(lines,m=>"<"+Tag(Time(m)+delta)+">");
+    }
+    public static string Anchor(string raw,string line,double clock)
+    {
+        var offset=Offset.Match(raw);
+        if(offset.Success)clock+=int.Parse(offset.Groups[1].Value,CultureInfo.InvariantCulture)/1000d;
+        var mark=Stamps.Match(line);
+        if(!mark.Success)return "["+Tag(clock)+"]"+line;
+        return Shift(line,clock-Time(mark));
+    }
     public static void StoreImport(Track t, string raw, double duration) => Write(Imports, Name(t, duration), raw);
     static IEnumerable<FileInfo> CacheFiles() => new DirectoryInfo(Saved).EnumerateFiles("*.lrc")
         .Where(file => Regex.IsMatch(file.Name, @"\A[A-F0-9]{64}-[0-9]{1,5}\.lrc\z"));

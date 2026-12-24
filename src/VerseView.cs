@@ -12,7 +12,7 @@ class VerseView : Grid
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
     };
-    LyricScene before, current, after;
+    LyricScene before, current, after, priorPose;
     (Size Size, int Style, double Scale, bool Reduce, bool Quiet, double Dpi, Brush Ink) spec;
     double position = double.NaN;
     bool queued;
@@ -44,13 +44,15 @@ class VerseView : Grid
     {
         generation++;
         position = double.NaN;
-        before = current = after = null;
+        priorPose = before = current = after = null;
         stage.Children.Clear();
     }
 
+    public bool Live {get;set;}
     public void Reset(Verse[] lines)
     {
         Lines = lines ?? [];
+        score=null;
         InvalidateScene();
         reading.Content = null;
         reading.Visibility = Visibility.Collapsed;
@@ -75,7 +77,15 @@ class VerseView : Grid
         reading.ScrollToTop();
     }
 
-    LyricScene Plan(int index) => new(Lines, index, spec.Size, spec.Style, spec.Scale, spec.Reduce, spec.Quiet, spec.Ink, spec.Dpi);
+    int tempo;
+    public void SetTempo(int bpm){
+        if(tempo==bpm)return;
+        tempo=bpm;score=null;
+        if(spec.Style==11)InvalidateScene();
+    }
+    int[] score;
+    LyricScene Plan(int index) => new(Lines, index, spec.Size,
+        spec.Style!=11 ? spec.Style : index<0 ? 9 : (score??=Director.Score(Lines,tempo))[index], spec.Scale, spec.Reduce, spec.Quiet, spec.Ink, spec.Dpi);
 
     void Preplan()
     {
@@ -118,7 +128,7 @@ class VerseView : Grid
             if (reading.Content is TextBlock text) text.FontSize = Math.Clamp(ActualHeight * .065, 17, 42) * p.TextSize;
             return;
         }
-        var next = (RenderSize, p.Style, p.TextSize, p.Reduce, p.ReduceFlash, VisualTreeHelper.GetDpi(this).PixelsPerDip, tint);
+        var next = (RenderSize, Lines[0].Caption ? 9 : p.Style, p.TextSize, p.Reduce, p.ReduceFlash, VisualTreeHelper.GetDpi(this).PixelsPerDip, tint);
         if (next != spec)
         {
             InvalidateScene();
@@ -136,6 +146,7 @@ class VerseView : Grid
         position = pos;
         if (current.Overflow) return;
         double duration = index > 0 ? current.Transition(Lines[index].At - Lines[index - 1].At) : 0;
+        if(Live)duration=Math.Min(duration,.16);
         double phase = duration > 0 ? Math.Clamp((pos - Lines[index].At) / duration, 0, 1) : 1;
         if (phase < 1)
         {
@@ -143,13 +154,20 @@ class VerseView : Grid
             if (!before.Overflow && !before.Silent)
             {
                 if (stage.Children.Count < 2) stage.Children.Insert(0, before.Surface);
-                before.Pose(Math.BitDecrement(Lines[index].At));
+                if (priorPose != before) { before.Pose(Math.BitDecrement(Lines[index].At)); priorPose=before; }
                 before.Composite(phase, true, current.Reverse);
             }
             else phase = 1;
         }
         if (phase >= 1 && stage.Children.Count > 1) stage.Children.RemoveAt(0);
+        if (priorPose == current) priorPose=null;
         current.Pose(pos);
         current.Composite(phase, false, current.Reverse);
+        if (Lines[0].Caption && !p.Reduce && !p.ReduceFlash && index>=0 && index+1<Lines.Length &&
+            Lines[index+1].Text.Length==0 && !current.Silent)
+        {
+            var amount = Math.Clamp((Lines[index+1].At-pos)/Math.Min(.22,current.Span*.24),0,1);
+            current.Surface.Opacity *= amount*amount*(3-2*amount);
+        }
     }
 }
